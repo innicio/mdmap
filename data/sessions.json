@@ -28,5 +28,11 @@
     "username": "admin",
     "role": "admin",
     "expiresAt": 1798734605929
+  },
+  "383e10f2c28979b053869d41f62d26b4924235c6bbba84f755bb7ae9a5928411": {
+    "userId": "usr_admin",
+    "username": "admin",
+    "role": "admin",
+    "expiresAt": 1798884763304
   }
 }
