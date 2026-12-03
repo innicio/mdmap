@@ -17,6 +17,8 @@ content/*
 !content/doc.md
 images/*
 !.gitkeep
+data/
 
 # --- Docker ---
-.dockerignore
+.dockerignoredata/
+
