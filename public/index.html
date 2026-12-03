@@ -920,6 +920,56 @@
       return updatedMd;
     }
 
+    function mergeStateIntoFrontmatter(md) {
+      const fmMatch = md.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+      let otherLines = [];
+      let mmOpts = {};
+      let body = md;
+
+      if (fmMatch) {
+        body = md.slice(fmMatch[0].length);
+        const lines = fmMatch[1].split(/\r?\n/);
+        let inMarkmap = false;
+        for (const line of lines) {
+          if (/^markmap:\s*$/.test(line)) {
+            inMarkmap = true;
+            continue;
+          }
+          if (inMarkmap) {
+            if (/^\s+\S/.test(line)) {
+              const kv = line.trim().match(/^([^:]+):\s*(.*)$/);
+              if (kv) mmOpts[kv[1].trim()] = kv[2].trim();
+              continue;
+            }
+            inMarkmap = false;
+          }
+          otherLines.push(line);
+        }
+      }
+
+      // Sobrescribir con las opciones visibles actualmente en pantalla
+      if (state.layout) mmOpts.layout = state.layout;
+      if (state.theme) mmOpts.theme = state.theme;
+      if (state.palette && COLOR_PALETTES[state.palette]) {
+        mmOpts.color = JSON.stringify(COLOR_PALETTES[state.palette]);
+      }
+      if (state.colorDepth > 0) mmOpts.colorDepth = state.colorDepth;
+      if (state.wrapWidth > 0) mmOpts.wrapWidth = state.wrapWidth;
+      if (state.levelGap > 0) mmOpts.levelGap = state.levelGap;
+      if (state.siblingGap > 0) mmOpts.siblingGap = state.siblingGap;
+      if (state.foldLevel !== null && state.foldLevel >= 0) mmOpts.foldLevel = state.foldLevel;
+
+      const mmKeys = Object.keys(mmOpts);
+      if (!otherLines.length && !mmKeys.length) return body;
+
+      const fmOut = [...otherLines];
+      if (mmKeys.length) {
+        fmOut.push('markmap:');
+        for (const k of mmKeys) fmOut.push(`  ${k}: ${mmOpts[k]}`);
+      }
+      return `---\n${fmOut.join('\n')}\n---\n${body}`;
+    }
+
     function applyMapConfig() {
       if (state.layout) mmView.setAttribute('layout', state.layout);
       else mmView.removeAttribute('layout');
@@ -1881,12 +1931,12 @@
     };
 
     document.getElementById('export-html').onclick = async () => {
-      const embeddedMd = await embedImagesInMarkdown(cm.getValue());
-      const cleanMd = embeddedMd.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
-      const mdJson = JSON.stringify(cleanMd).replace(/<\/script>/gi, '<\\/script>');
-      const isLight = document.body.classList.contains('theme-light');
-      const bg = isLight ? '#ffffff' : '#16171b';
-      const fg = isLight ? '#181a1f' : '#e4e6eb';
+      const embeddedMd = mergeStateIntoFrontmatter(await embedImagesInMarkdown(cm.getValue()));
+      const safeMd = embeddedMd.replace(/<\/script>/gi, '<\\/script>');
+      const mdJson = JSON.stringify(embeddedMd).replace(/<\/script>/gi, '<\\/script>');
+      const scheme = document.body.classList.contains('theme-light') ? 'light' : 'dark';
+      const layoutAttr = state.layout ? ` data-layout="${escapeHtml(state.layout)}"` : '';
+      const themeAttr = state.theme ? ` data-theme="${escapeHtml(state.theme)}"` : '';
       const title = escapeHtml(currentFile.replace('.md', '').split('/').pop());
 
       const html = `<!DOCTYPE html>
@@ -1896,176 +1946,127 @@
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>${title} — mdmap</title>
   <style>
-    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; background: ${bg}; color: ${fg}; }
-    #mindmap { width: 100vw; height: 100vh; display: block; }
-    .markmap-node { transition: opacity 0.3s ease; }
-    .markmap-node.atenuado { opacity: 0.32; }
-    .controles { position: fixed; bottom: 20px; right: 20px; z-index: 10; display: flex; align-items: center; gap: 8px; background: rgba(15, 23, 42, 0.88); color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 13.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.22); }
-    .controles button { cursor: pointer; padding: 5px 10px; border: none; border-radius: 6px; background: #334155; color: #fff; font-size: 13px; }
-    .controles button:hover { background: #475569; }
-    .controles button:disabled { opacity: 0.4; cursor: default; }
-    .controles button.activo { background: #7c6cf6; }
-    .separador { width: 1px; height: 18px; background: #475569; margin: 0 2px; }
+    html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; font-family: system-ui, sans-serif; background: ${scheme === 'dark' ? '#16171b' : '#ffffff'}; }
+    .markmap, markmap-view { width: 100vw; height: 100vh; display: block; }
+    .pres-bar {
+      position: fixed; bottom: 16px; left: 16px; z-index: 20;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(15, 23, 42, 0.88); color: #fff;
+      padding: 7px 12px; border-radius: 10px; font-size: 13px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+    }
+    .pres-bar button {
+      cursor: pointer; padding: 5px 10px; border: none; border-radius: 6px;
+      background: #334155; color: #fff; font-size: 12.5px;
+    }
+    .pres-bar button:hover { background: #475569; }
+    .pres-bar button:disabled { opacity: 0.4; cursor: default; }
+    .pres-bar button.activo { background: #7c6cf6; }
+    .pres-sep { width: 1px; height: 18px; background: #475569; }
     .hidden { display: none !important; }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/d3@7"><\/script>
-  <script src="https://cdn.jsdelivr.net/npm/markmap-view@0.15.4"><\/script>
-  <script src="https://cdn.jsdelivr.net/npm/markmap-lib@0.15.4"><\/script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@markmap/autoloader@1/+esm"><\/script>
 </head>
 <body>
-  <svg id="mindmap"></svg>
-
-  <div id="bar-normal" class="controles">
-    <button onclick="mm.fit(); this.blur();">⊡ Encuadrar</button>
-    <button class="activo" onclick="iniciarPresentacion(); this.blur();" title="Atajo: tecla P">▶ Presentar</button>
+  <div class="markmap" data-toolbar data-math data-color-scheme="${scheme}"${layoutAttr}${themeAttr}>
+    <script type="text/markdown">
+${safeMd}
+    <\/script>
   </div>
 
-  <div id="bar-pres" class="controles hidden">
-    <button id="btnFoco" class="activo" onclick="toggleFoco(); this.blur();" title="Atajo: F">Modo foco: ON</button>
-    <button onclick="verMapaCompleto(); this.blur();" title="Atajo: 0">Encuadrar todo</button>
-    <div class="separador"></div>
-    <button id="btnPrev" onclick="pasoAnterior(); this.blur();">⬅</button>
-    <span id="indicador"></span>
-    <button id="btnNext" onclick="pasoSiguiente(); this.blur();">➡</button>
-    <div class="separador"></div>
-    <button onclick="salirPresentacion(); this.blur();" title="Salir (Esc)">✕</button>
+  <!-- Controles de presentación (abajo a la izquierda para no tapar el toolbar nativo de Markmap v1) -->
+  <div id="bar-normal" class="pres-bar">
+    <button class="activo" id="btn-start-pres" title="Atajo: tecla P">▶ Presentar</button>
+  </div>
+
+  <div id="bar-pres" class="pres-bar hidden">
+    <button id="btn-foco" class="activo" title="Atajo: F">Modo foco: ON</button>
+    <div class="pres-sep"></div>
+    <button id="btn-prev">⬅</button>
+    <span id="pres-ind">1 / 1</span>
+    <button id="btn-next">➡</button>
+    <div class="pres-sep"></div>
+    <button id="btn-exit-pres" title="Salir (Esc)">✕</button>
   </div>
 
   <script>
-    const markdown = ${mdJson};
-    const { Transformer, Markmap } = window.markmap;
-    const transformer = new Transformer();
-    const { root } = transformer.transform(markdown);
+    const fullMarkdown = ${mdJson};
+    let enPres = false, modoFoco = true, paso = 1, items = [], fm = '';
 
-    function contarNodos(n) { return 1 + (n.children ? n.children.reduce((a, h) => a + contarNodos(h), 0) : 0); }
-    function marcarFoco(n, v) { n.payload._enFoco = v; if (n.children) n.children.forEach(h => marcarFoco(h, v)); }
+    function getMmView() { return document.querySelector('markmap-view'); }
 
-    function construirEstado(raiz, limite, conFoco) {
-      const estado = { vistos: 1 };
-      function clonar(n) {
-        if (estado.vistos >= limite) return null;
-        estado.vistos++;
-        const { children, state, payload, ...resto } = n;
-        const copia = { ...resto, payload: { ...(payload || {}), fold: 0, _enFoco: false }, children: [] };
-        if (children) {
-          for (const h of children) {
-            if (estado.vistos >= limite) break;
-            const hc = clonar(h);
-            if (hc) copia.children.push(hc);
-          }
-        }
-        return copia;
-      }
-      const { children, state, payload, ...restoRaiz } = raiz;
-      const raizCopia = { ...restoRaiz, payload: { ...(payload || {}), fold: 0, _enFoco: false }, children: [] };
-      if (children) {
-        for (const b of children) {
-          if (estado.vistos >= limite) break;
-          const bc = clonar(b);
-          if (bc) raizCopia.children.push(bc);
+    function parseSteps(md) {
+      let body = md, front = '';
+      const m = md.match(/^(---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n?)/);
+      if (m) { front = m[1]; body = md.slice(front.length); }
+      const out = [];
+      for (const line of body.split(/\\r?\\n/)) {
+        const t = line.trim();
+        if (!t) continue;
+        if (/^(#{1,6}\\s+|[-*+]\\s+|\\d+\\.\\s+)/.test(t) || out.length === 0) {
+          out.push({ text: line, isH1: /^#\\s+/.test(t), isH2: /^##\\s+/.test(t) });
+        } else {
+          out[out.length - 1].text += '\\n' + line;
         }
       }
-      const idxActivo = raizCopia.children.length - 1;
-      if (idxActivo >= 0) {
-        raizCopia.children.forEach((b, i) => {
-          const esActivo = i === idxActivo;
-          if (conFoco && !esActivo) b.payload.fold = 1;
-          marcarFoco(b, esActivo);
-        });
-      }
-      return { arbol: raizCopia, bloqueActivoIdx: idxActivo };
+      return { front, out };
     }
 
-    const DURACION = 300;
-    const totalPasos = contarNodos(root);
-    let enPresentacion = false, pasoActual = 1, modoFoco = true, bloqueActivoActual = -1, zoomTimer = null;
-    const mm = Markmap.create('#mindmap', { duration: DURACION }, root);
-    setTimeout(() => mm.fit(), 60);
-
-    function aplicarAtenuacion() {
-      mm.g.selectAll('g.markmap-node').classed('atenuado', function (d) {
-        if (!enPresentacion || !modoFoco || bloqueActivoActual === -1) return false;
-        const p = d?.payload || d?.data?.payload;
-        return !(p && p._enFoco);
+    function renderStep() {
+      const mmView = getMmView();
+      if (!mmView) return;
+      const slice = items.slice(0, paso);
+      let lastH2 = -1;
+      for (let i = slice.length - 1; i >= 0; i--) {
+        if (slice[i].isH2) { lastH2 = i; break; }
+      }
+      const visible = slice.filter((it, idx) => {
+        if (!modoFoco || lastH2 === -1) return true;
+        return idx < lastH2 ? (it.isH1 || it.isH2) : true;
       });
+      mmView.markdown = fm + visible.map(i => i.text).join('\\n');
+      setTimeout(() => mmView.mm?.fit(), 140);
+
+      document.getElementById('pres-ind').textContent = paso + ' / ' + items.length;
+      document.getElementById('btn-prev').disabled = paso <= 1;
+      document.getElementById('btn-next').disabled = paso >= items.length;
+      const bf = document.getElementById('btn-foco');
+      bf.textContent = 'Modo foco: ' + (modoFoco ? 'ON' : 'OFF');
+      bf.classList.toggle('activo', modoFoco);
     }
 
-    function enfocarRamaActiva() {
-      aplicarAtenuacion();
-      if (!enPresentacion || !modoFoco || bloqueActivoActual === -1) { mm.fit(); return; }
-      const svgEl = mm.svg.node(), svgRect = svgEl.getBoundingClientRect(), t = d3.zoomTransform(svgEl);
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, n = 0;
-      mm.g.selectAll('g.markmap-node').each(function (d) {
-        const p = d?.payload || d?.data?.payload;
-        if (p && p._enFoco) {
-          const r = this.getBoundingClientRect();
-          if (!r.width && !r.height) return;
-          minX = Math.min(minX, (r.left - svgRect.left - t.x) / t.k);
-          maxX = Math.max(maxX, (r.right - svgRect.left - t.x) / t.k);
-          minY = Math.min(minY, (r.top - svgRect.top - t.y) / t.k);
-          maxY = Math.max(maxY, (r.bottom - svgRect.top - t.y) / t.k);
-          n++;
-        }
-      });
-      if (!n || !isFinite(minX)) { mm.fit(); return; }
-      const padX = Math.min(90, svgRect.width * 0.1), padY = Math.min(90, svgRect.height * 0.14);
-      const scale = Math.min(Math.max(svgRect.width - padX * 2, 100) / Math.max(maxX - minX, 1), Math.max(svgRect.height - padY * 2, 100) / Math.max(maxY - minY, 1), 1.8);
-      const tx = svgRect.width / 2 - ((minX + maxX) / 2) * scale;
-      const ty = svgRect.height / 2 - ((minY + maxY) / 2) * scale;
-      mm.svg.transition().duration(420).call(mm.zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
-    }
-
-    function actualizarVista() {
-      clearTimeout(zoomTimer);
-      const { arbol, bloqueActivoIdx } = construirEstado(root, pasoActual, modoFoco);
-      bloqueActivoActual = bloqueActivoIdx;
-      mm.setData(arbol);
-      setTimeout(aplicarAtenuacion, 40);
-      zoomTimer = setTimeout(enfocarRamaActiva, DURACION + 30);
-      document.getElementById('indicador').textContent = 'Slide ' + pasoActual + ' / ' + totalPasos;
-      document.getElementById('btnPrev').disabled = pasoActual <= 1;
-      document.getElementById('btnNext').disabled = pasoActual >= totalPasos;
-      const b = document.getElementById('btnFoco');
-      b.textContent = 'Modo foco: ' + (modoFoco ? 'ON' : 'OFF');
-      b.classList.toggle('activo', modoFoco);
-    }
-
-    function iniciarPresentacion() {
-      enPresentacion = true;
-      pasoActual = 1;
+    function startPres() {
+      const parsed = parseSteps(fullMarkdown);
+      if (!parsed.out.length) return;
+      fm = parsed.front; items = parsed.out; paso = 1; enPres = true;
       document.getElementById('bar-normal').classList.add('hidden');
       document.getElementById('bar-pres').classList.remove('hidden');
-      actualizarVista();
+      renderStep();
     }
 
-    function salirPresentacion() {
-      enPresentacion = false;
-      clearTimeout(zoomTimer);
+    function stopPres() {
+      enPres = false;
       document.getElementById('bar-pres').classList.add('hidden');
       document.getElementById('bar-normal').classList.remove('hidden');
-      mm.setData(root);
-      setTimeout(() => { aplicarAtenuacion(); mm.fit(); }, 50);
+      const mmView = getMmView();
+      if (mmView) {
+        mmView.markdown = fullMarkdown;
+        setTimeout(() => mmView.mm?.fit(), 120);
+      }
     }
 
-    function pasoSiguiente() { if (pasoActual < totalPasos) { pasoActual++; actualizarVista(); } }
-    function pasoAnterior() { if (pasoActual > 1) { pasoActual--; actualizarVista(); } }
-    function toggleFoco() { modoFoco = !modoFoco; actualizarVista(); }
-    function verMapaCompleto() { clearTimeout(zoomTimer); mm.fit(); }
+    document.getElementById('btn-start-pres').onclick = startPres;
+    document.getElementById('btn-exit-pres').onclick = stopPres;
+    document.getElementById('btn-prev').onclick = () => { if (paso > 1) { paso--; renderStep(); } };
+    document.getElementById('btn-next').onclick = () => { if (paso < items.length) { paso++; renderStep(); } };
+    document.getElementById('btn-foco').onclick = () => { modoFoco = !modoFoco; renderStep(); };
 
     document.addEventListener('keydown', (e) => {
-      if (!enPresentacion) {
-        if (e.key === 'p' || e.key === 'P') iniciarPresentacion();
-        return;
-      }
-      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); pasoSiguiente(); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); pasoAnterior(); }
-      else if (e.key === 'f' || e.key === 'F') toggleFoco();
-      else if (e.key === '0') verMapaCompleto();
-      else if (e.key === 'Escape') salirPresentacion();
-    });
-    window.addEventListener('resize', () => {
-      clearTimeout(zoomTimer);
-      zoomTimer = setTimeout(() => enPresentacion ? enfocarRamaActiva() : mm.fit(), 150);
+      if (!enPres) { if (e.key === 'p' || e.key === 'P') startPres(); return; }
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); if (paso < items.length) { paso++; renderStep(); } }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); if (paso > 1) { paso--; renderStep(); } }
+      else if (e.key === 'f' || e.key === 'F') { modoFoco = !modoFoco; renderStep(); }
+      else if (e.key === 'Escape') stopPres();
     });
   <\/script>
 </body>
@@ -2345,158 +2346,152 @@
     });
 
     // --- Exportar Presentación HTML autónoma con Modo Foco y Zoom ---
+    // --- Exportar Presentación HTML autónoma (Markmap v1 + Modo Foco) ---
     document.getElementById('export-pres-html').onclick = async () => {
-      const embeddedMd = await embedImagesInMarkdown(cm.getValue());
-      const cleanMd = embeddedMd.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
-      const mdJson = JSON.stringify(cleanMd).replace(/<\/script>/gi, '<\\/script>');
-      const isLight = document.body.classList.contains('theme-light');
-      const bg = isLight ? '#ffffff' : '#16171b';
-      const fg = isLight ? '#181a1f' : '#e4e6eb';
+      const embeddedMd = mergeStateIntoFrontmatter(await embedImagesInMarkdown(cm.getValue()));
+      const safeMd = embeddedMd.replace(/<\/script>/gi, '<\\/script>');
+      const mdJson = JSON.stringify(embeddedMd).replace(/<\/script>/gi, '<\\/script>');
+      const scheme = document.body.classList.contains('theme-light') ? 'light' : 'dark';
+      const layoutAttr = state.layout ? ` data-layout="${escapeHtml(state.layout)}"` : '';
+      const themeAttr = state.theme ? ` data-theme="${escapeHtml(state.theme)}"` : '';
       const title = escapeHtml(currentFile.replace('.md', '').split('/').pop());
 
       const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8"/>
+  <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>${title} — Presentación</title>
   <style>
-    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; background: ${bg}; color: ${fg}; }
-    #mindmap { width: 100vw; height: 100vh; display: block; }
-    .markmap-node { transition: opacity 0.3s ease; }
-    .markmap-node.atenuado { opacity: 0.32; }
-    .controles { position: fixed; bottom: 20px; right: 20px; z-index: 10; display: flex; align-items: center; gap: 8px; background: rgba(15, 23, 42, 0.88); color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); }
-    .controles button { cursor: pointer; padding: 5px 10px; border: none; border-radius: 6px; background: #334155; color: #fff; font-size: 13px; }
-    .controles button:hover { background: #475569; }
-    .controles button:disabled { opacity: 0.4; cursor: default; }
-    .controles button.activo { background: #2563eb; }
-    .separador { width: 1px; height: 18px; background: #475569; margin: 0 2px; }
+    html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; font-family: system-ui, sans-serif; background: ${scheme === 'dark' ? '#16171b' : '#ffffff'}; }
+    .markmap, markmap-view { width: 100vw; height: 100vh; display: block; }
+    .pres-bar {
+      position: fixed; bottom: 16px; left: 16px; z-index: 20;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(15, 23, 42, 0.88); color: #fff;
+      padding: 7px 12px; border-radius: 10px; font-size: 13px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+    }
+    .pres-bar button {
+      cursor: pointer; padding: 5px 10px; border: none; border-radius: 6px;
+      background: #334155; color: #fff; font-size: 12.5px;
+    }
+    .pres-bar button:hover { background: #475569; }
+    .pres-bar button:disabled { opacity: 0.4; cursor: default; }
+    .pres-bar button.activo { background: #7c6cf6; }
+    .pres-sep { width: 1px; height: 18px; background: #475569; }
+    .hidden { display: none !important; }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/d3@7"><\/script>
-  <script src="https://cdn.jsdelivr.net/npm/markmap-view@0.15.4"><\/script>
-  <script src="https://cdn.jsdelivr.net/npm/markmap-lib@0.15.4"><\/script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@markmap/autoloader@1/+esm"><\/script>
 </head>
 <body>
-  <svg id="mindmap"></svg>
-  <div class="controles">
-    <button id="btnFoco" class="activo" onclick="toggleFoco(); this.blur();" title="Atajo: F">Modo foco: ON</button>
-    <button onclick="verMapaCompleto(); this.blur();" title="Atajo: 0">Encuadrar todo</button>
-    <div class="separador"></div>
-    <button id="btnPrev" onclick="pasoAnterior(); this.blur();">⬅ Anterior</button>
-    <span id="indicador"></span>
-    <button id="btnNext" onclick="pasoSiguiente(); this.blur();">Siguiente ➡</button>
+  <div class="markmap" data-toolbar data-math data-color-scheme="${scheme}"${layoutAttr}${themeAttr}>
+    <script type="text/markdown">
+${safeMd}
+    <\/script>
   </div>
+
+  <div id="bar-normal" class="pres-bar hidden">
+    <button class="activo" id="btn-start-pres" title="Atajo: tecla P">▶ Presentar</button>
+  </div>
+
+  <div id="bar-pres" class="pres-bar">
+    <button id="btn-foco" class="activo" title="Atajo: F">Modo foco: ON</button>
+    <div class="pres-sep"></div>
+    <button id="btn-prev">⬅</button>
+    <span id="pres-ind">1 / 1</span>
+    <button id="btn-next">➡</button>
+    <div class="pres-sep"></div>
+    <button id="btn-exit-pres" title="Ver mapa completo (Esc)">Mapa</button>
+  </div>
+
   <script>
-    const markdown = ${mdJson};
-    const { Transformer, Markmap } = window.markmap;
-    const transformer = new Transformer();
-    const { root } = transformer.transform(markdown);
+    const fullMarkdown = ${mdJson};
+    let enPres = true, modoFoco = true, paso = 1, items = [], fm = '';
 
-    function contarNodos(n) { return 1 + (n.children ? n.children.reduce((a, h) => a + contarNodos(h), 0) : 0); }
-    function marcarFoco(n, v) { n.payload._enFoco = v; if (n.children) n.children.forEach(h => marcarFoco(h, v)); }
+    function getMmView() { return document.querySelector('markmap-view'); }
 
-    function construirEstado(raiz, limite, conFoco) {
-      const estado = { vistos: 1 };
-      function clonar(n) {
-        if (estado.vistos >= limite) return null;
-        estado.vistos++;
-        const { children, state, payload, ...resto } = n;
-        const copia = { ...resto, payload: { ...(payload || {}), fold: 0, _enFoco: false }, children: [] };
-        if (children) {
-          for (const h of children) {
-            if (estado.vistos >= limite) break;
-            const hc = clonar(h);
-            if (hc) copia.children.push(hc);
-          }
-        }
-        return copia;
-      }
-      const { children, state, payload, ...restoRaiz } = raiz;
-      const raizCopia = { ...restoRaiz, payload: { ...(payload || {}), fold: 0, _enFoco: false }, children: [] };
-      if (children) {
-        for (const b of children) {
-          if (estado.vistos >= limite) break;
-          const bc = clonar(b);
-          if (bc) raizCopia.children.push(bc);
+    function parseSteps(md) {
+      let body = md, front = '';
+      const m = md.match(/^(---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n?)/);
+      if (m) { front = m[1]; body = md.slice(front.length); }
+      const out = [];
+      for (const line of body.split(/\\r?\\n/)) {
+        const t = line.trim();
+        if (!t) continue;
+        if (/^(#{1,6}\\s+|[-*+]\\s+|\\d+\\.\\s+)/.test(t) || out.length === 0) {
+          out.push({ text: line, isH1: /^#\\s+/.test(t), isH2: /^##\\s+/.test(t) });
+        } else {
+          out[out.length - 1].text += '\\n' + line;
         }
       }
-      const idxActivo = raizCopia.children.length - 1;
-      if (idxActivo >= 0) {
-        raizCopia.children.forEach((b, i) => {
-          const esActivo = i === idxActivo;
-          if (conFoco && !esActivo) b.payload.fold = 1;
-          marcarFoco(b, esActivo);
-        });
-      }
-      return { arbol: raizCopia, bloqueActivoIdx: idxActivo };
+      return { front, out };
     }
 
-    const DURACION = 300;
-    const totalPasos = contarNodos(root);
-    let pasoActual = 1, modoFoco = true, bloqueActivoActual = -1, zoomTimer = null;
-    const mm = Markmap.create('#mindmap', { duration: DURACION });
-
-    function aplicarAtenuacion() {
-      mm.g.selectAll('g.markmap-node').classed('atenuado', function (d) {
-        if (!modoFoco || bloqueActivoActual === -1) return false;
-        const p = d?.payload || d?.data?.payload;
-        return !(p && p._enFoco);
+    function renderStep() {
+      const mmView = getMmView();
+      if (!mmView) return;
+      const slice = items.slice(0, paso);
+      let lastH2 = -1;
+      for (let i = slice.length - 1; i >= 0; i--) {
+        if (slice[i].isH2) { lastH2 = i; break; }
+      }
+      const visible = slice.filter((it, idx) => {
+        if (!modoFoco || lastH2 === -1) return true;
+        return idx < lastH2 ? (it.isH1 || it.isH2) : true;
       });
+      mmView.markdown = fm + visible.map(i => i.text).join('\\n');
+      setTimeout(() => mmView.mm?.fit(), 140);
+
+      document.getElementById('pres-ind').textContent = paso + ' / ' + items.length;
+      document.getElementById('btn-prev').disabled = paso <= 1;
+      document.getElementById('btn-next').disabled = paso >= items.length;
+      const bf = document.getElementById('btn-foco');
+      bf.textContent = 'Modo foco: ' + (modoFoco ? 'ON' : 'OFF');
+      bf.classList.toggle('activo', modoFoco);
     }
 
-    function enfocarRamaActiva() {
-      aplicarAtenuacion();
-      if (!modoFoco || bloqueActivoActual === -1) { mm.fit(); return; }
-      const svgEl = mm.svg.node(), svgRect = svgEl.getBoundingClientRect(), t = d3.zoomTransform(svgEl);
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, n = 0;
-      mm.g.selectAll('g.markmap-node').each(function (d) {
-        const p = d?.payload || d?.data?.payload;
-        if (p && p._enFoco) {
-          const r = this.getBoundingClientRect();
-          if (!r.width && !r.height) return;
-          minX = Math.min(minX, (r.left - svgRect.left - t.x) / t.k);
-          maxX = Math.max(maxX, (r.right - svgRect.left - t.x) / t.k);
-          minY = Math.min(minY, (r.top - svgRect.top - t.y) / t.k);
-          maxY = Math.max(maxY, (r.bottom - svgRect.top - t.y) / t.k);
-          n++;
-        }
-      });
-      if (!n || !isFinite(minX)) { mm.fit(); return; }
-      const padX = Math.min(90, svgRect.width * 0.1), padY = Math.min(90, svgRect.height * 0.14);
-      const scale = Math.min(Math.max(svgRect.width - padX * 2, 100) / Math.max(maxX - minX, 1), Math.max(svgRect.height - padY * 2, 100) / Math.max(maxY - minY, 1), 1.8);
-      const tx = svgRect.width / 2 - ((minX + maxX) / 2) * scale;
-      const ty = svgRect.height / 2 - ((minY + maxY) / 2) * scale;
-      mm.svg.transition().duration(420).call(mm.zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+    function startPres() {
+      const parsed = parseSteps(fullMarkdown);
+      if (!parsed.out.length) return;
+      fm = parsed.front; items = parsed.out; paso = 1; enPres = true;
+      document.getElementById('bar-normal').classList.add('hidden');
+      document.getElementById('bar-pres').classList.remove('hidden');
+      renderStep();
     }
 
-    function actualizarVista() {
-      clearTimeout(zoomTimer);
-      const { arbol, bloqueActivoIdx } = construirEstado(root, pasoActual, modoFoco);
-      bloqueActivoActual = bloqueActivoIdx;
-      mm.setData(arbol);
-      setTimeout(aplicarAtenuacion, 40);
-      zoomTimer = setTimeout(enfocarRamaActiva, DURACION + 30);
-      document.getElementById('indicador').textContent = 'Slide ' + pasoActual + ' / ' + totalPasos;
-      document.getElementById('btnPrev').disabled = pasoActual <= 1;
-      document.getElementById('btnNext').disabled = pasoActual >= totalPasos;
-      const b = document.getElementById('btnFoco');
-      b.textContent = 'Modo foco: ' + (modoFoco ? 'ON' : 'OFF');
-      b.classList.toggle('activo', modoFoco);
+    function stopPres() {
+      enPres = false;
+      document.getElementById('bar-pres').classList.add('hidden');
+      document.getElementById('bar-normal').classList.remove('hidden');
+      const mmView = getMmView();
+      if (mmView) {
+        mmView.markdown = fullMarkdown;
+        setTimeout(() => mmView.mm?.fit(), 120);
+      }
     }
 
-    function pasoSiguiente() { if (pasoActual < totalPasos) { pasoActual++; actualizarVista(); } }
-    function pasoAnterior() { if (pasoActual > 1) { pasoActual--; actualizarVista(); } }
-    function toggleFoco() { modoFoco = !modoFoco; actualizarVista(); }
-    function verMapaCompleto() { clearTimeout(zoomTimer); mm.fit(); }
+    document.getElementById('btn-start-pres').onclick = startPres;
+    document.getElementById('btn-exit-pres').onclick = stopPres;
+    document.getElementById('btn-prev').onclick = () => { if (paso > 1) { paso--; renderStep(); } };
+    document.getElementById('btn-next').onclick = () => { if (paso < items.length) { paso++; renderStep(); } };
+    document.getElementById('btn-foco').onclick = () => { modoFoco = !modoFoco; renderStep(); };
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); pasoSiguiente(); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); pasoAnterior(); }
-      else if (e.key === 'f' || e.key === 'F') toggleFoco();
-      else if (e.key === '0') verMapaCompleto();
+      if (!enPres) { if (e.key === 'p' || e.key === 'P') startPres(); return; }
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); if (paso < items.length) { paso++; renderStep(); } }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); if (paso > 1) { paso--; renderStep(); } }
+      else if (e.key === 'f' || e.key === 'F') { modoFoco = !modoFoco; renderStep(); }
+      else if (e.key === 'Escape') stopPres();
     });
-    window.addEventListener('resize', () => { clearTimeout(zoomTimer); zoomTimer = setTimeout(enfocarRamaActiva, 150); });
-    actualizarVista();
+
+    // Esperar a que @markmap/autoloader monte <markmap-view> para arrancar en el paso 1
+    const waitReady = setInterval(() => {
+      if (getMmView()) {
+        clearInterval(waitReady);
+        startPres();
+      }
+    }, 80);
   <\/script>
 </body>
 </html>`;
