@@ -220,6 +220,91 @@
     }
     #editor-container.hidden { display: none !important; }
 
+
+    /* Modal de Agenda Global */
+    #agenda-modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(4px); z-index: 105;
+      display: flex; justify-content: center; align-items: center; padding: 14px;
+    }
+    #agenda-modal-backdrop.hidden { display: none !important; }
+    #agenda-modal {
+      width: 100%; max-width: 820px; max-height: 88dvh;
+      background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .agenda-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+    }
+    .agenda-header h3 { margin: 0; font-size: 15px; }
+    .agenda-body {
+      display: grid; grid-template-columns: 340px 1fr;
+      flex: 1; min-height: 0; overflow: hidden;
+    }
+    .agenda-cal-col {
+      padding: 14px; border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .cal-nav {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    #cal-month-label { font-weight: 700; font-size: 14px; text-transform: capitalize; }
+    .cal-weekdays, .cal-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center;
+    }
+    .cal-weekdays span { font-size: 11px; color: var(--text-muted); font-weight: 600; padding-bottom: 4px; }
+    .cal-day {
+      aspect-ratio: 1; border-radius: 8px; border: 1px solid transparent;
+      background: var(--bg-primary); color: var(--text-normal);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 12.5px; cursor: pointer; position: relative; padding: 0;
+    }
+    .cal-day.empty { background: transparent; cursor: default; pointer-events: none; }
+    .cal-day:hover { border-color: var(--accent); }
+    .cal-day.today { border-color: var(--accent); font-weight: 700; }
+    .cal-day.selected { background: var(--accent); color: #fff; font-weight: 700; }
+    .cal-dots { display: flex; gap: 3px; margin-top: 2px; height: 5px; }
+    .cal-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+    .cal-dot.done { background: #10b981; }
+    .cal-day.selected .cal-dot { background: #fff; }
+
+    .agenda-list-col {
+      padding: 14px 16px; display: flex; flex-direction: column;
+      gap: 10px; overflow-y: auto; min-height: 0;
+    }
+    .agenda-list-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    #agenda-day-title { margin: 0; font-size: 14px; }
+    .agenda-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 9px 11px; border-radius: 9px;
+      background: var(--bg-primary); border: 1px solid var(--border);
+    }
+    .agenda-item.done .agenda-item-text { text-decoration: line-through; color: var(--text-muted); }
+    .agenda-item input[type="checkbox"] { margin-top: 3px; accent-color: var(--accent); cursor: pointer; }
+    .agenda-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .agenda-item-text { font-size: 13.5px; word-break: break-word; }
+    .agenda-item-meta {
+      display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted);
+    }
+    .agenda-file-link {
+      color: var(--accent); cursor: pointer; text-decoration: none; font-weight: 500;
+    }
+    .agenda-file-link:hover { text-decoration: underline; }
+    .agenda-time-badge {
+      background: var(--accent-soft); color: var(--accent);
+      padding: 1px 6px; border-radius: 6px; font-weight: 600; font-family: monospace;
+    }
+    @media (max-width: 768px) {
+      .agenda-body { grid-template-columns: 1fr; overflow-y: auto; }
+      .agenda-cal-col { border-right: none; border-bottom: 1px solid var(--border); }
+      .agenda-list-col { overflow-y: visible; }
+    }
+
+
     /* Barra Buscar y Reemplazar */
     #find-bar {
       flex: 0 0 auto;
@@ -548,6 +633,39 @@
     </form>
   </div>
 
+  <div id="agenda-modal-backdrop" class="hidden">
+    <div id="agenda-modal">
+      <div class="agenda-header">
+        <h3>📅 Agenda Global</h3>
+        <div class="header-group">
+          <button type="button" id="btn-agenda-upcoming">Próximos</button>
+          <button type="button" id="btn-agenda-today">Hoy</button>
+          <button type="button" id="btn-agenda-close" class="icon-btn" title="Cerrar">✕</button>
+        </div>
+      </div>
+      <div class="agenda-body">
+        <div class="agenda-cal-col">
+          <div class="cal-nav">
+            <button type="button" id="cal-prev">◀</button>
+            <span id="cal-month-label"></span>
+            <button type="button" id="cal-next">▶</button>
+          </div>
+          <div class="cal-weekdays">
+            <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+          </div>
+          <div id="cal-grid" class="cal-grid"></div>
+        </div>
+        <div class="agenda-list-col">
+          <div class="agenda-list-head">
+            <h4 id="agenda-day-title">Eventos</h4>
+            <small id="agenda-count" style="color:var(--text-muted)"></small>
+          </div>
+          <div id="agenda-items" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Barra Superior -->
   <header id="app-header">
     <div class="header-group">
@@ -575,6 +693,7 @@
     <div class="header-group">
       <button id="btn-find-top" class="icon-btn desktop-only" title="Buscar y reemplazar (Ctrl+F)">🔍</button>
       <button id="btn-theme" class="icon-btn desktop-only" title="Cambiar Tema Claro/Oscuro">🌓</button>
+      <button id="btn-agenda-top" class="icon-btn" title="Agenda y Calendario Global">📅</button>
       <button id="btn-cmd-top" class="icon-btn" title="Paleta de Comandos">⚡</button>
       <button id="btn-right-drawer" class="icon-btn" title="Opciones y Exportación">⚙️</button>
     </div>
@@ -627,6 +746,7 @@
           <button type="button" data-insert="### ">H3</button>
           <button type="button" data-insert="- ">• Lista</button>
           <button type="button" data-insert="- [ ] ">☑ Tarea</button>
+          <button type="button" id="kb-date" title="Insertar fecha @DD-MM-YYYY">📅</button>
           <button type="button" data-insert="[|](nota.md)">🔗 Link</button>
           <button type="button" data-insert="$$\n|\n$$">∑ Math</button>
           <button type="button" data-insert=" <!-- markmap: fold -->">⤓ Fold</button>
@@ -890,6 +1010,34 @@
       }[m]));
     }
 
+    function cleanAgendaDates(md, mode = 'icon') {
+      let fm = '';
+      let body = md;
+      const fmMatch = md.match(/^(---\r?\n[\s\S]*?\r?\n---\r?\n?)/);
+      if (fmMatch) {
+        fm = fmMatch[1];
+        body = md.slice(fm.length);
+      }
+
+      // Proteger bloques de código para no alterar ejemplos de sintaxis
+      const codeBlocks = [];
+      body = body.replace(/(```[\s\S]*?```|`[^`\n]+`)/g, (m) => {
+        codeBlocks.push(m);
+        return `@@CODE_BLOCK_${codeBlocks.length - 1}@@`;
+      });
+
+      const dateRe = /\s*@(?:(\d{2}-\d{2}-\d{4})|(\d{4}-\d{2}-\d{2}))(?:\s+(\d{2}:\d{2}))?/g;
+      body = body.replace(dateRe, (_, dmy, ymd, time) => {
+        if (mode === 'strip') return '';
+        const label = `${dmy || ymd}${time ? ' ' + time : ''}`;
+        const icons = time ? '📅🕒' : '📅';
+        return ` <span title="${label}" style="opacity:0.75;font-size:0.85em;cursor:help;">${icons}</span>`;
+      });
+
+      body = body.replace(/@@CODE_BLOCK_(\d+)@@/g, (_, idx) => codeBlocks[Number(idx)]);
+      return fm + body;
+    }
+
     function extractImagePaths(md) {
       const re = /!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
       const out = [];
@@ -1017,9 +1165,9 @@
     });
 
     // --- Compilador de Documento Maquetado (Estilo RStudio Knit + KaTeX + DOMPurify + TOC) ---
-    function compileKnitHtml(rawMd) {
-      let cleanMd = rawMd.replace(/^---\n([\s\S]*?)\n---\n?/, '');
-      const mathBlocks = [];
+    // Cambia la cabecera y la primera línea de compileKnitHtml por:
+    function compileKnitHtml(rawMd, mode = 'icon') {
+      let cleanMd = cleanAgendaDates(rawMd, mode).replace(/^---\n([\s\S]*?)\n---\n?/, '');
 
       cleanMd = cleanMd.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
         const html = window.katex ? katex.renderToString(tex.trim(), { displayMode: true, throwOnError: false }) : '$$' + escapeHtml(tex) + '$$';
@@ -1050,7 +1198,7 @@
 
     function updateKnitPreview() {
       if (!isKnitView) return;
-      const { bodyHtml, tocHtml } = compileKnitHtml(cm.getValue());
+      const { bodyHtml, tocHtml } = compileKnitHtml(embeddedMd, 'strip');
       document.getElementById('knit-body').innerHTML = bodyHtml;
       document.getElementById('knit-toc-list').innerHTML = tocHtml || '<small style="color:var(--text-muted)">Sin encabezados</small>';
     }
@@ -1066,7 +1214,7 @@
         } else {
           if (forceFit || state.autoFit) pendingFit = true;
           if (configChanged) applyMapConfig();
-          mmView.markdown = md;
+          mmView.markdown = cleanAgendaDates(md, 'icon');
           if (forceFit || state.autoFit) {
             requestAnimationFrame(() => mmView.mm?.fit());
           }
@@ -1931,7 +2079,7 @@
     };
 
     document.getElementById('export-html').onclick = async () => {
-      const embeddedMd = mergeStateIntoFrontmatter(await embedImagesInMarkdown(cm.getValue()));
+      const embeddedMd = mergeStateIntoFrontmatter(cleanAgendaDates(await embedImagesInMarkdown(cm.getValue()), 'icon'));
       const safeMd = embeddedMd.replace(/<\/script>/gi, '<\\/script>');
       const mdJson = JSON.stringify(embeddedMd).replace(/<\/script>/gi, '<\\/script>');
       const scheme = document.body.classList.contains('theme-light') ? 'light' : 'dark';
@@ -2298,7 +2446,7 @@ ${safeMd}
     }
 
     function startPresentation() {
-      const { fm, items } = parseMarkdownSteps(cm.getValue());
+      const { fm, items } = parseMarkdownSteps(cleanAgendaDates(cm.getValue(), 'icon'));
       if (!items.length) return alert('La nota está vacía.');
       presFrontmatter = fm;
       presItems = items;
@@ -2348,7 +2496,7 @@ ${safeMd}
     // --- Exportar Presentación HTML autónoma con Modo Foco y Zoom ---
     // --- Exportar Presentación HTML autónoma (Markmap v1 + Modo Foco) ---
     document.getElementById('export-pres-html').onclick = async () => {
-      const embeddedMd = mergeStateIntoFrontmatter(await embedImagesInMarkdown(cm.getValue()));
+      const embeddedMd = mergeStateIntoFrontmatter(cleanAgendaDates(await embedImagesInMarkdown(cm.getValue()), 'icon'));
       const safeMd = embeddedMd.replace(/<\/script>/gi, '<\\/script>');
       const mdJson = JSON.stringify(embeddedMd).replace(/<\/script>/gi, '<\\/script>');
       const scheme = document.body.classList.contains('theme-light') ? 'light' : 'dark';
@@ -2504,6 +2652,202 @@ ${safeMd}
       a.click();
       URL.revokeObjectURL(url);
     };
+
+    // --- Agenda Global y Calendario ---
+    const agendaBackdrop = document.getElementById('agenda-modal-backdrop');
+    const calMonthLabel = document.getElementById('cal-month-label');
+    const calGrid = document.getElementById('cal-grid');
+    const agendaDayTitle = document.getElementById('agenda-day-title');
+    const agendaCount = document.getElementById('agenda-count');
+    const agendaItemsEl = document.getElementById('agenda-items');
+
+    let agendaEvents = [];
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+    let selectedIso = toIsoDate(new Date());
+    let showUpcomingMode = false;
+
+    function toIsoDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatIsoEs(iso) {
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    async function fetchAgenda() {
+      const res = await fetch('/api/agenda');
+      if (res.ok) agendaEvents = await res.json();
+    }
+
+    function renderCalendar() {
+      const monthDate = new Date(calYear, calMonth, 1);
+      calMonthLabel.textContent = monthDate.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+
+      // Lunes = 0 ... Domingo = 6
+      const startOffset = (monthDate.getDay() + 6) % 7;
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayIso = toIsoDate(new Date());
+
+      const byDate = new Map();
+      for (const ev of agendaEvents) {
+        if (!byDate.has(ev.date)) byDate.set(ev.date, { pending: 0, done: 0 });
+        const st = byDate.get(ev.date);
+        if (ev.isTask && ev.done) st.done++;
+        else st.pending++;
+      }
+
+      let html = '';
+      for (let i = 0; i < startOffset; i++) {
+        html += '<div class="cal-day empty"></div>';
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const st = byDate.get(iso);
+        const cls = ['cal-day'];
+        if (iso === todayIso) cls.push('today');
+        if (!showUpcomingMode && iso === selectedIso) cls.push('selected');
+
+        let dots = '';
+        if (st) {
+          if (st.pending > 0) dots += '<span class="cal-dot"></span>';
+          if (st.done > 0) dots += '<span class="cal-dot done"></span>';
+        }
+        html += `<button type="button" class="${cls.join(' ')}" data-iso="${iso}"><span>${d}</span><span class="cal-dots">${dots}</span></button>`;
+      }
+      calGrid.innerHTML = html;
+
+      calGrid.querySelectorAll('.cal-day[data-iso]').forEach(btn => {
+        btn.onclick = () => {
+          showUpcomingMode = false;
+          selectedIso = btn.dataset.iso;
+          renderCalendar();
+          renderAgendaList();
+        };
+      });
+    }
+
+    function renderAgendaList() {
+      const todayIso = toIsoDate(new Date());
+      let list = [];
+
+      if (showUpcomingMode) {
+        agendaDayTitle.textContent = 'Próximos eventos y pendientes';
+        list = agendaEvents.filter(e => (!e.isTask || !e.done) && e.date >= todayIso);
+      } else {
+        agendaDayTitle.textContent = `Agenda del ${formatIsoEs(selectedIso)}`;
+        list = agendaEvents.filter(e => e.date === selectedIso);
+      }
+
+      agendaCount.textContent = list.length ? `${list.length} elemento(s)` : '';
+
+      if (!list.length) {
+        agendaItemsEl.innerHTML = '<small style="color:var(--text-muted)">Sin eventos anotados. Usa <code>@DD-MM-YYYY HH:MM</code> en cualquier nota.</small>';
+        return;
+      }
+
+      agendaItemsEl.innerHTML = list.map((ev, i) => `
+        <div class="agenda-item ${ev.done ? 'done' : ''}" data-idx="${i}">
+          ${ev.isTask ? `<input type="checkbox" ${ev.done ? 'checked' : ''}/>` : '<span style="margin-top:2px;">•</span>'}
+          <div class="agenda-item-main">
+            <div class="agenda-item-text">${escapeHtml(ev.text)}</div>
+            <div class="agenda-item-meta">
+              ${showUpcomingMode ? `<span>${formatIsoEs(ev.date)}</span>` : ''}
+              ${ev.time ? `<span class="agenda-time-badge">${escapeHtml(ev.time)}</span>` : '<span>Todo el día</span>'}
+              <a class="agenda-file-link" data-file="${escapeHtml(ev.file)}">📄 ${escapeHtml(ev.file)}</a>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      agendaItemsEl.querySelectorAll('.agenda-item').forEach((row, i) => {
+        const ev = list[i];
+        const cb = row.querySelector('input[type="checkbox"]');
+        if (cb) {
+          cb.onchange = async () => {
+            const newDone = cb.checked;
+            const r = await fetch('/api/agenda/toggle', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ file: ev.file, lineIndex: ev.lineIndex, done: newDone })
+            });
+            if (r.ok) {
+              ev.done = newDone;
+              row.classList.toggle('done', newDone);
+              renderCalendar();
+              // Si la nota modificada es la que está abierta, recargarla en el editor
+              if (ev.file === currentFile) {
+                await loadDocument(currentFile, false);
+              }
+            }
+          };
+        }
+        row.querySelector('.agenda-file-link').onclick = async () => {
+          agendaBackdrop.classList.add('hidden');
+          await loadDocument(ev.file, true);
+          renderSidebar();
+        };
+      });
+    }
+
+    async function openAgendaModal() {
+      showUpcomingMode = false;
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      selectedIso = toIsoDate(now);
+      agendaBackdrop.classList.remove('hidden');
+      await fetchAgenda();
+      renderCalendar();
+      renderAgendaList();
+    }
+
+    document.getElementById('btn-agenda-top').onclick = openAgendaModal;
+    document.getElementById('btn-agenda-close').onclick = () => agendaBackdrop.classList.add('hidden');
+    agendaBackdrop.onclick = (e) => { if (e.target === agendaBackdrop) agendaBackdrop.classList.add('hidden'); };
+
+    document.getElementById('cal-prev').onclick = () => {
+      calMonth--;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      renderCalendar();
+    };
+    document.getElementById('cal-next').onclick = () => {
+      calMonth++;
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    };
+    document.getElementById('btn-agenda-today').onclick = () => {
+      showUpcomingMode = false;
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      selectedIso = toIsoDate(now);
+      renderCalendar();
+      renderAgendaList();
+    };
+    document.getElementById('btn-agenda-upcoming').onclick = () => {
+      showUpcomingMode = true;
+      renderCalendar();
+      renderAgendaList();
+    };
+
+    // Botón rápido 📅 en la barra del teclado móvil: inserta la fecha de hoy lista para editar
+    const kbDateBtn = document.getElementById('kb-date');
+    if (kbDateBtn) {
+      kbDateBtn.addEventListener('mousedown', (e) => e.preventDefault());
+      kbDateBtn.onclick = () => {
+        const now = new Date();
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear();
+        cm.replaceSelection(` @${dd}-${mm}-${yyyy} 10:00`);
+        cm.focus();
+      };
+    }
 
     if (await initAccount()) {
       applyMapConfig();

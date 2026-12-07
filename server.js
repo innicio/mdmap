@@ -335,6 +335,107 @@ app.get('/images/:filename', auth.requireAuth, (req, res) => {
   res.sendFile(target.resolved);
 });
 
+// --- Agenda global: extraer fechas de todas las notas .md del usuario ---
+function parseAgendaFromContent(filePath, content) {
+  const events = [];
+  const lines = content.split(/\r?\n/);
+  // Detecta @DD-MM-YYYY [HH:MM] o @YYYY-MM-DD [HH:MM]
+  const dateRe = /@(?:(\d{2})-(\d{2})-(\d{4})|(\d{4})-(\d{2})-(\d{2}))(?:\s+(\d{2}:\d{2}))?/;
+
+  lines.forEach((line, idx) => {
+    const m = line.match(dateRe);
+    if (!m) return;
+
+    const year = m[3] || m[4];
+    const month = m[2] || m[5];
+    const day = m[1] || m[6];
+    const isoDate = `${year}-${month}-${day}`;
+    const time = m[7] || null;
+
+    const taskMatch = line.match(/^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/);
+    const isTask = Boolean(taskMatch);
+    const done = isTask && taskMatch[1].toLowerCase() === 'x';
+
+    let text = isTask
+      ? taskMatch[2]
+      : line.replace(/^\s*(?:[-*+]\s+|#{1,6}\s+)/, '');
+
+    text = text.replace(dateRe, '').trim() || '(Sin título)';
+
+    events.push({
+      file: filePath,
+      lineIndex: idx,
+      date: isoDate,
+      time,
+      text,
+      isTask,
+      done
+    });
+  });
+
+  return events;
+}
+
+function walkMdFiles(baseDir, currentDir = baseDir, acc = []) {
+  if (!fs.existsSync(currentDir)) return acc;
+  for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+    const full = path.join(currentDir, entry.name);
+    if (entry.isDirectory()) {
+      walkMdFiles(baseDir, full, acc);
+    } else if (entry.isFile() && entry.name.endsWith('.md')) {
+      const rel = path.relative(baseDir, full).replace(/\\/g, '/');
+      acc.push({ full, rel });
+    }
+  }
+  return acc;
+}
+
+app.get('/api/agenda', auth.requireAuth, (req, res) => {
+  try {
+    const { contentRoot } = getUserDirs(req.user.id);
+    const files = walkMdFiles(contentRoot);
+    const allEvents = [];
+    for (const f of files) {
+      const text = fs.readFileSync(f.full, 'utf8');
+      allEvents.push(...parseAgendaFromContent(f.rel, text));
+    }
+    allEvents.sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return (a.time || '99:99').localeCompare(b.time || '99:99');
+    });
+    res.json(allEvents);
+  } catch (err) {
+    res.status(500).json({ error: 'Error al generar la agenda' });
+  }
+});
+
+app.post('/api/agenda/toggle', auth.requireAuth, (req, res) => {
+  try {
+    const { file, lineIndex, done } = req.body || {};
+    if (typeof file !== 'string' || typeof lineIndex !== 'number') {
+      return res.status(400).json({ error: 'Parámetros inválidos' });
+    }
+    const target = resolveSafeMdPath(req.user.id, file);
+    if (!target || !fs.existsSync(target.resolved)) {
+      return res.status(404).json({ error: 'Archivo no encontrado' });
+    }
+
+    const lines = fs.readFileSync(target.resolved, 'utf8').split(/\r?\n/);
+    if (lineIndex < 0 || lineIndex >= lines.length) {
+      return res.status(400).json({ error: 'Línea fuera de rango' });
+    }
+
+    lines[lineIndex] = done
+      ? lines[lineIndex].replace(/\[\s\]/, '[x]')
+      : lines[lineIndex].replace(/\[[xX]\]/, '[ ]');
+
+    fs.writeFileSync(target.resolved, lines.join('\n'), 'utf8');
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: 'No se pudo actualizar la tarea' });
+  }
+});
+
 // ============================================================================
 // 7. Arranque
 // ============================================================================
