@@ -1167,7 +1167,8 @@
     // --- Compilador de Documento Maquetado (Estilo RStudio Knit + KaTeX + DOMPurify + TOC) ---
     // Cambia la cabecera y la primera línea de compileKnitHtml por:
     function compileKnitHtml(rawMd, mode = 'icon') {
-      let cleanMd = cleanAgendaDates(rawMd, mode).replace(/^---\n([\s\S]*?)\n---\n?/, '');
+      let cleanMd = cleanAgendaDates(rawMd, mode).replace(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/, '');
+      const mathBlocks = [];
 
       cleanMd = cleanMd.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
         const html = window.katex ? katex.renderToString(tex.trim(), { displayMode: true, throwOnError: false }) : '$$' + escapeHtml(tex) + '$$';
