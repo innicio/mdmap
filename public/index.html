@@ -269,6 +269,20 @@
     .cal-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
     .cal-dot.done { background: #10b981; }
     .cal-day.selected .cal-dot { background: #fff; }
+    .cal-day.has-range {
+      background: var(--accent-soft);
+      border-bottom: 2px solid var(--accent);
+    }
+    .agenda-range-badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      margin-right: 6px;
+    }
 
     .agenda-list-col {
       padding: 14px 16px; display: flex; flex-direction: column;
@@ -549,6 +563,66 @@
 
     .mobile-only { display: none !important; }
     #drawer-backdrop { display: none; }
+
+    /* Árbol colapsable de archivos en el panel lateral */
+    .tree-pinned {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; margin-bottom: 8px; border-radius: 8px;
+      background: var(--accent-soft); color: var(--accent);
+      font-weight: 600; font-size: 13px; cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .tree-pinned:hover, .tree-pinned.active {
+      border-color: var(--accent);
+    }
+    .tree-folder { display: flex; flex-direction: column; }
+    .tree-folder-row {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 8px; border-radius: 6px; cursor: pointer;
+      font-size: 13px; font-weight: 600; color: var(--text-normal);
+      user-select: none;
+    }
+    .tree-folder-row:hover { background: var(--bg-primary); }
+    .tree-caret {
+      display: inline-block; width: 12px; text-align: center;
+      font-size: 10px; color: var(--text-muted);
+      transition: transform 0.15s ease;
+    }
+    .tree-folder.collapsed > .tree-folder-row .tree-caret {
+      transform: rotate(-90deg);
+    }
+    .tree-folder.collapsed > .tree-children {
+      display: none;
+    }
+    .tree-children {
+      margin-left: 11px; padding-left: 8px;
+      border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .tree-folder-name {
+      flex: 1; min-width: 0; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
+    }
+    .tree-add-btn {
+      opacity: 0.55; border: none; background: transparent;
+      color: var(--text-muted); font-size: 14px; font-weight: 700;
+      padding: 0 5px; border-radius: 4px; cursor: pointer;
+    }
+    .tree-folder-row:hover .tree-add-btn { opacity: 1; }
+    .tree-add-btn:hover { background: var(--accent-soft); color: var(--accent); }
+    .tree-file {
+      display: flex; align-items: center; gap: 7px;
+      padding: 6px 9px; border-radius: 6px; cursor: pointer;
+      font-size: 13px; color: var(--text-normal);
+    }
+    .tree-file:hover { background: var(--bg-primary); }
+    .tree-file.active {
+      background: var(--accent-soft); color: var(--accent); font-weight: 600;
+    }
+    .tree-file-label {
+      flex: 1; min-width: 0; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
+    }
 
     /* ====================================================================
        MEDIA QUERY MÓVIL (< 768px)
@@ -1026,11 +1100,19 @@
         return `@@CODE_BLOCK_${codeBlocks.length - 1}@@`;
       });
 
-      const dateRe = /\s*@(?:(\d{2}-\d{2}-\d{4})|(\d{4}-\d{2}-\d{2}))(?:\s+(\d{2}:\d{2}))?/g;
-      body = body.replace(dateRe, (_, dmy, ymd, time) => {
+      const dateRe = /\s*@(\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2})(?:\s*-\s*(\d{2}:\d{2}))?)?(?:\.\.(\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?)?/g;
+      body = body.replace(dateRe, (_, d1, t1, t2Same, d2, t2End) => {
         if (mode === 'strip') return '';
-        const label = `${dmy || ymd}${time ? ' ' + time : ''}`;
-        const icons = time ? '📅🕒' : '📅';
+        const hasTime = Boolean(t1 || t2Same || t2End);
+        let label = d1;
+        if (d2) {
+          label = `${d1}${t1 ? ' ' + t1 : ''} → ${d2}${t2End ? ' ' + t2End : ''}`;
+        } else if (t1 && t2Same) {
+          label = `${d1} ${t1}–${t2Same}`;
+        } else if (t1) {
+          label = `${d1} ${t1}`;
+        }
+        const icons = hasTime ? '📅🕒' : '📅';
         return ` <span title="${label}" style="opacity:0.75;font-size:0.85em;cursor:help;">${icons}</span>`;
       });
 
@@ -1237,7 +1319,7 @@
     function render(forceFit = false, configChanged = false) {
       const md = cm.getValue();
 
-      if (!isLoadingFile && md !== contentCache) {
+      if (!isLoadingFile && currentFile !== INDEX_MAP_FILE && md !== contentCache) {
         contentCache = md;
         setStatus('Guardando...', 'saving');
         clearTimeout(saveTimer);
@@ -1349,62 +1431,214 @@
       renderSidebar();
     }
 
-    function renderSidebar() {
-      const q = document.getElementById('sb-search').value.toLowerCase();
-      const tagsContainer = document.getElementById('sb-tags');
-      const treeContainer = document.getElementById('sb-tree');
+    const INDEX_MAP_FILE = '__index__.md';
+    let expandedFolders = new Set(JSON.parse(localStorage.getItem('mdmap_expanded_dirs') || '[]'));
 
-      const tagSet = new Set();
-      allFiles.forEach(f => (f.tags || []).forEach(t => tagSet.add(t)));
-      tagsContainer.innerHTML = [...tagSet].map(t => {
-        const safeTag = escapeHtml(t);
-        return `<span class="tag-pill ${activeTag === t ? 'active' : ''}" data-tag="${safeTag}">#${safeTag}</span>`;
-      }).join('');
-      tagsContainer.querySelectorAll('.tag-pill').forEach(el => {
-        el.onclick = () => {
-          activeTag = (activeTag === el.dataset.tag) ? null : el.dataset.tag;
-          renderSidebar();
+    function persistExpandedFolders() {
+      localStorage.setItem('mdmap_expanded_dirs', JSON.stringify([...expandedFolders]));
+    }
+
+    function expandAncestors(filePath) {
+      if (!filePath || !filePath.includes('/')) return;
+      const parts = filePath.split('/');
+      parts.pop();
+      let acc = '';
+      for (const part of parts) {
+        acc = acc ? `${acc}/${part}` : part;
+        expandedFolders.add(acc);
+      }
+      persistExpandedFolders();
+    }
+
+    function buildFileTree(rawFiles) {
+      const root = { name: '', path: '', dirs: new Map(), files: [] };
+      for (const item of rawFiles) {
+        const rel = typeof item === 'string' ? item : item.path;
+        if (!rel) continue;
+        const parts = rel.split('/');
+        let node = root;
+        for (let i = 0; i < parts.length - 1; i++) {
+          const seg = parts[i];
+          const nextPath = node.path ? `${node.path}/${seg}` : seg;
+          if (!node.dirs.has(seg)) {
+            node.dirs.set(seg, { name: seg, path: nextPath, dirs: new Map(), files: [] });
+          }
+          node = node.dirs.get(seg);
+        }
+        node.files.push({ name: parts[parts.length - 1], path: rel });
+      }
+      return root;
+    }
+
+    async function openIndexMap() {
+      const res = await fetch('/api/index-map');
+      if (!res.ok) return;
+      const md = await res.text();
+      isLoadingFile = true;
+      clearTimeout(saveTimer);
+      currentFile = INDEX_MAP_FILE;
+      breadcrumbEl.textContent = 'Mapa de Archivos';
+      contentCache = md;
+      cm.setValue(md);
+      cm.clearHistory();
+      isLoadingFile = false;
+      setStatus('Solo lectura', 'saved');
+      render(true, false);
+      renderSidebar();
+      closeMobileDrawers();
+    }
+
+    function renderTreeNode(node, container, forceExpand = false) {
+      const sortedDirs = [...node.dirs.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      const sortedFiles = [...node.files].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+      for (const dir of sortedDirs) {
+        const folderEl = document.createElement('div');
+        const isOpen = forceExpand || expandedFolders.has(dir.path);
+        folderEl.className = 'tree-folder' + (isOpen ? '' : ' collapsed');
+
+        const row = document.createElement('div');
+        row.className = 'tree-folder-row';
+        row.innerHTML = `<span class="tree-caret">▼</span><span>📁</span><span class="tree-folder-name">${escapeHtml(dir.name)}</span><button type="button" class="tree-add-btn" title="Nueva nota en ${escapeHtml(dir.path)}">+</button>`;
+
+        row.onclick = (e) => {
+          if (e.target.closest('.tree-add-btn')) return;
+          if (expandedFolders.has(dir.path)) {
+            expandedFolders.delete(dir.path);
+            folderEl.classList.add('collapsed');
+          } else {
+            expandedFolders.add(dir.path);
+            folderEl.classList.remove('collapsed');
+          }
+          persistExpandedFolders();
         };
-      });
 
-      const filtered = allFiles.filter(f => {
-        const matchText = f.path.toLowerCase().includes(q);
-        const matchTag = !activeTag || (f.tags || []).includes(activeTag);
-        return matchText && matchTag;
-      });
+        row.querySelector('.tree-add-btn').onclick = async (e) => {
+          e.stopPropagation();
+          const name = prompt(`Nueva nota dentro de "${dir.path}":`);
+          if (!name || !name.trim()) return;
+          const clean = name.trim().replace(/\.md$/i, '') + '.md';
+          const fullRel = `${dir.path}/${clean}`;
+          expandedFolders.add(dir.path);
+          persistExpandedFolders();
+          const title = clean.replace(/\.md$/i, '');
+          const initialMd = `---\ntags: [general]\nmarkmap:\n  layout: tree\n  theme: classic\n---\n# ${title}\n\n`;
+          await fetch(`/api/content?file=${encodeURIComponent(fullRel)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: initialMd
+          });
+          if (typeof loadFileList === 'function') await loadFileList(fullRel);
+          else { await loadDocument(fullRel, true); renderSidebar(); }
+        };
 
-      const groups = {};
-      filtered.forEach(f => {
-        const folderName = f.folder || 'Raíz (/)';
-        if (!groups[folderName]) groups[folderName] = [];
-        groups[folderName].push(f);
-      });
+        const childrenBox = document.createElement('div');
+        childrenBox.className = 'tree-children';
+        renderTreeNode(dir, childrenBox, forceExpand);
 
-      treeContainer.innerHTML = Object.keys(groups).sort().map(folder => {
-        const itemsHtml = groups[folder].map(f => {
-          const safePath = escapeHtml(f.path);
-          const safeName = escapeHtml(f.name.replace(/\.md$/, ''));
-          const safeTags = (f.tags || []).map(t => '#' + escapeHtml(t)).join(' ');
-          return `
-            <div class="file-item ${f.path === currentFile ? 'active' : ''}" data-path="${safePath}">
-              <span>📄 ${safeName}</span>
-              <span class="file-tags">${safeTags}</span>
-            </div>
-          `;
-        }).join('');
-        return `<div class="folder-title">📁 ${escapeHtml(folder)}</div>${itemsHtml}`;
-      }).join('');
+        folderEl.appendChild(row);
+        folderEl.appendChild(childrenBox);
+        container.appendChild(folderEl);
+      }
 
-      treeContainer.querySelectorAll('.file-item').forEach(el => {
+      for (const f of sortedFiles) {
+        const el = document.createElement('div');
+        el.className = 'tree-file' + (f.path === currentFile ? ' active' : '');
+        const label = f.name.replace(/\.md$/i, '');
+        el.innerHTML = `<span>📄</span><span class="tree-file-label" title="${escapeHtml(f.path)}">${escapeHtml(label)}</span>`;
         el.onclick = async () => {
-          await loadDocument(el.dataset.path, true);
+          await loadDocument(f.path, true);
           renderSidebar();
           closeMobileDrawers();
         };
-      });
+        container.appendChild(el);
+      }
     }
 
+    function renderSidebar() {
+      const listEl = document.getElementById('sb-tree');
+      if (!listEl) return;
+
+      const sourceFiles = typeof allFiles !== 'undefined' ? allFiles : [];
+      const query = (document.getElementById('sb-search')?.value || '').trim().toLowerCase();
+
+      // 1. Pintar chips de etiquetas en #sb-tags
+      const tagsEl = document.getElementById('sb-tags');
+      if (tagsEl) {
+        const tagCounts = new Map();
+        for (const f of sourceFiles) {
+          for (const t of (f.tags || [])) {
+            tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+          }
+        }
+        tagsEl.innerHTML = '';
+        for (const [tag, count] of [...tagCounts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'))) {
+          const btn = document.createElement('button');
+          const isActive = activeTag === tag;
+          btn.type = 'button';
+          btn.className = 'tag-chip' + (isActive ? ' active' : '');
+          btn.textContent = `#${tag.replace(/^#/, '')} (${count})`;
+          btn.style.cssText = `font-size:11px;padding:2px 7px;border-radius:10px;cursor:pointer;border:1px solid ${isActive ? 'var(--accent)' : 'var(--border)'};background:${isActive ? 'var(--accent)' : 'var(--bg-primary)'};color:${isActive ? '#fff' : 'var(--text-muted)'};`;
+          btn.onclick = () => {
+            activeTag = isActive ? null : tag;
+            renderSidebar();
+          };
+          tagsEl.appendChild(btn);
+        }
+      }
+
+      // 2. Filtrar archivos por búsqueda y etiqueta activa
+      const filtered = sourceFiles.filter(item => {
+        const pathStr = (typeof item === 'string' ? item : item.path || '').toLowerCase();
+        const tags = (typeof item === 'string' ? [] : item.tags || []).map(t => String(t).toLowerCase());
+        if (activeTag && !tags.includes(activeTag.toLowerCase())) return false;
+        if (query) {
+          const cleanQ = query.startsWith('#') ? query.slice(1) : query;
+          return pathStr.includes(query) || tags.some(t => t.includes(cleanQ));
+        }
+        return true;
+      });
+
+      // 3. Pintar acceso fijado al Mapa-Índice y el árbol
+      listEl.innerHTML = '';
+      const pinned = document.createElement('div');
+      pinned.className = 'tree-pinned' + (currentFile === INDEX_MAP_FILE ? ' active' : '');
+      pinned.innerHTML = '<span>🗺️</span><span>Mapa de Archivos (Índice)</span>';
+      pinned.onclick = openIndexMap;
+      listEl.appendChild(pinned);
+
+      if (!filtered.length) {
+        const empty = document.createElement('small');
+        empty.style.cssText = 'display:block;padding:10px 8px;color:var(--text-muted);';
+        empty.textContent = 'Sin coincidencias.';
+        listEl.appendChild(empty);
+        return;
+      }
+
+      const tree = buildFileTree(filtered);
+      renderTreeNode(tree, listEl, Boolean(query || activeTag));
+    }
+
+    // Interceptar clics en enlaces ?file=... dentro de Markmap v1 (Shadow DOM) y Knit
+    document.addEventListener('click', async (e) => {
+      const link = e.composedPath().find(el => {
+        if (!el || !el.tagName || el.tagName.toLowerCase() !== 'a' || !el.getAttribute) return false;
+        const href = el.getAttribute('href') || el.getAttribute('xlink:href') || '';
+        return href.startsWith('?file=');
+      });
+      if (!link) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const href = link.getAttribute('href') || link.getAttribute('xlink:href');
+      const targetFile = decodeURIComponent(href.slice(6));
+      expandAncestors(targetFile);
+      await loadDocument(targetFile, true);
+      renderSidebar();
+    }, true);
+
     async function loadDocument(filename, pushHistory = false) {
+      if (filename === INDEX_MAP_FILE) return openIndexMap();
+      expandAncestors(filename);
       isLoadingFile = true;
       currentFile = filename;
       breadcrumbEl.textContent = filename;
@@ -1511,7 +1745,9 @@
     };
 
     document.getElementById('btn-del-file').onclick = async () => {
-      if (currentFile === 'doc.md') return alert('El archivo base doc.md no se puede eliminar.');
+      if (currentFile === 'doc.md' || currentFile === INDEX_MAP_FILE) {
+        return alert('Este archivo no se puede eliminar.');
+      }
       if (!confirm(`¿Seguro que quieres eliminar "${currentFile}"?`)) return;
       await fetch(`/api/content?file=${encodeURIComponent(currentFile)}`, { method: 'DELETE' });
       await loadFileList('doc.md');
@@ -1885,6 +2121,7 @@
 
     const commands = [
       { name: '🔍 Buscar y Reemplazar en la nota', action: () => openFindBar(false) },
+      { name: '🗺️ Abrir Mapa de Archivos (Índice Dinámico)', action: () => openIndexMap() },
       { name: '✏️ Ir al Editor (Móvil)', action: () => setMobileMode('editor') },
       { name: '🗺️ Ver Mapa Mental', action: () => window.innerWidth <= 768 ? setMobileMode('map') : setViewerMode(false) },
       { name: '📄 Ver Documento Knit', action: () => window.innerWidth <= 768 ? setMobileMode('knit') : setViewerMode(true) },
@@ -2169,11 +2406,23 @@ ${safeMd}
       for (let i = slice.length - 1; i >= 0; i--) {
         if (slice[i].isH2) { lastH2 = i; break; }
       }
-      const visible = slice.filter((it, idx) => {
-        if (!modoFoco || lastH2 === -1) return true;
-        return idx < lastH2 ? (it.isH1 || it.isH2) : true;
+      const visible = [];
+      slice.forEach((it, idx) => {
+        if (!modoFoco || lastH2 === -1 || idx >= lastH2) {
+          visible.push(it.text);
+        } else if (it.isH1) {
+          visible.push(it.text);
+        } else if (it.isH2) {
+          const headingOnly = it.text.split(/\\r?\\n/)[0];
+          visible.push(
+            headingOnly.replace(
+              /^(##\\s+)(.*)$/,
+              '$1<span style="opacity:0.32;">$2</span>'
+            )
+          );
+        }
       });
-      mmView.markdown = fm + visible.map(i => i.text).join('\\n');
+      mmView.markdown = fm + visible.join('\\n');
       setTimeout(() => mmView.mm?.fit(), 140);
 
       document.getElementById('pres-ind').textContent = paso + ' / ' + items.length;
@@ -2479,14 +2728,24 @@ ${safeMd}
         if (slice[i].isH2) { lastH2Idx = i; break; }
       }
 
-      const visibleItems = slice.filter((item, idx) => {
-        if (!presFocus || lastH2Idx === -1) return true;
-        // En Modo Foco: deja la raíz (#), los títulos de bloques anteriores (##) y todo el bloque activo
-        if (idx < lastH2Idx) return item.isH1 || item.isH2;
-        return true;
+      const visibleTexts = [];
+      slice.forEach((item, idx) => {
+        if (!presFocus || lastH2Idx === -1 || idx >= lastH2Idx) {
+          visibleTexts.push(item.text);
+        } else if (item.isH1) {
+          visibleTexts.push(item.text);
+        } else if (item.isH2) {
+          const headingOnly = item.text.split(/\r?\n/)[0];
+          visibleTexts.push(
+            headingOnly.replace(
+              /^(\s*##\s+)(.*)$/,
+              '$1<span style="opacity:0.35;filter:grayscale(100%);">$2</span>'
+            )
+          );
+        }
       });
 
-      mmView.markdown = presFrontmatter + visibleItems.map(i => i.text).join('\n');
+      mmView.markdown = presFrontmatter + visibleTexts.join('\n');
       setTimeout(() => mmView.mm?.fit(), 140);
 
       presIndicator.textContent = `${presStep} / ${presItems.length}`;
@@ -2635,11 +2894,23 @@ ${safeMd}
       for (let i = slice.length - 1; i >= 0; i--) {
         if (slice[i].isH2) { lastH2 = i; break; }
       }
-      const visible = slice.filter((it, idx) => {
-        if (!modoFoco || lastH2 === -1) return true;
-        return idx < lastH2 ? (it.isH1 || it.isH2) : true;
+      const visible = [];
+      slice.forEach((it, idx) => {
+        if (!modoFoco || lastH2 === -1 || idx >= lastH2) {
+          visible.push(it.text);
+        } else if (it.isH1) {
+          visible.push(it.text);
+        } else if (it.isH2) {
+          const headingOnly = it.text.split(/\\r?\\n/)[0];
+          visible.push(
+            headingOnly.replace(
+              /^(##\\s+)(.*)$/,
+              '$1<span style="opacity:0.32;">$2</span>'
+            )
+          );
+        }
       });
-      mmView.markdown = fm + visible.map(i => i.text).join('\\n');
+      mmView.markdown = fm + visible.join('\\n');
       setTimeout(() => mmView.mm?.fit(), 140);
 
       document.getElementById('pres-ind').textContent = paso + ' / ' + items.length;
@@ -2736,51 +3007,63 @@ ${safeMd}
     }
 
     function renderCalendar() {
-      const monthDate = new Date(calYear, calMonth, 1);
-      calMonthLabel.textContent = monthDate.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+        const monthDate = new Date(calYear, calMonth, 1);
+        calMonthLabel.textContent = monthDate.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
 
-      // Lunes = 0 ... Domingo = 6
-      const startOffset = (monthDate.getDay() + 6) % 7;
-      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-      const todayIso = toIsoDate(new Date());
+        // Lunes = 0 ... Domingo = 6
+        const startOffset = (monthDate.getDay() + 6) % 7;
+        const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+        const todayIso = toIsoDate(new Date());
+        const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+        const monthStartIso = `${monthPrefix}-01`;
+        const monthEndIso = `${monthPrefix}-${String(daysInMonth).padStart(2, '0')}`;
 
-      const byDate = new Map();
-      for (const ev of agendaEvents) {
-        if (!byDate.has(ev.date)) byDate.set(ev.date, { pending: 0, done: 0 });
-        const st = byDate.get(ev.date);
-        if (ev.isTask && ev.done) st.done++;
-        else st.pending++;
-      }
+        const byDay = Array.from({ length: daysInMonth + 1 }, () => ({ pending: 0, done: 0, hasRange: false }));
+        for (const ev of agendaEvents) {
+          const evStart = ev.date;
+          const evEnd = ev.endDate || ev.date;
+          if (evEnd < monthStartIso || evStart > monthEndIso) continue;
 
-      let html = '';
-      for (let i = 0; i < startOffset; i++) {
-        html += '<div class="cal-day empty"></div>';
-      }
-      for (let d = 1; d <= daysInMonth; d++) {
-        const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const st = byDate.get(iso);
-        const cls = ['cal-day'];
-        if (iso === todayIso) cls.push('today');
-        if (!showUpcomingMode && iso === selectedIso) cls.push('selected');
+          const startDay = evStart < monthStartIso ? 1 : Number(evStart.slice(8, 10));
+          const endDay = evEnd > monthEndIso ? daysInMonth : Number(evEnd.slice(8, 10));
+          const isMulti = evEnd > evStart;
 
-        let dots = '';
-        if (st) {
+          for (let d = startDay; d <= endDay; d++) {
+            const st = byDay[d];
+            if (ev.isTask && ev.done) st.done++;
+            else st.pending++;
+            if (isMulti) st.hasRange = true;
+          }
+        }
+
+        let html = '';
+        for (let i = 0; i < startOffset; i++) {
+          html += '<div class="cal-day empty"></div>';
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+          const iso = `${monthPrefix}-${String(d).padStart(2, '0')}`;
+          const st = byDay[d];
+          const cls = ['cal-day'];
+          if (iso === todayIso) cls.push('today');
+          if (!showUpcomingMode && iso === selectedIso) cls.push('selected');
+          if (st.hasRange) cls.push('has-range');
+
+          let dots = '';
           if (st.pending > 0) dots += '<span class="cal-dot"></span>';
           if (st.done > 0) dots += '<span class="cal-dot done"></span>';
+          html += `<button type="button" class="${cls.join(' ')}" data-iso="${iso}"><span>${d}</span><span class="cal-dots">${dots}</span></button>`;
         }
-        html += `<button type="button" class="${cls.join(' ')}" data-iso="${iso}"><span>${d}</span><span class="cal-dots">${dots}</span></button>`;
-      }
-      calGrid.innerHTML = html;
+        calGrid.innerHTML = html;
 
-      calGrid.querySelectorAll('.cal-day[data-iso]').forEach(btn => {
-        btn.onclick = () => {
-          showUpcomingMode = false;
-          selectedIso = btn.dataset.iso;
-          renderCalendar();
-          renderAgendaList();
-        };
-      });
-    }
+        calGrid.querySelectorAll('.cal-day[data-iso]').forEach(btn => {
+          btn.onclick = () => {
+            showUpcomingMode = false;
+            selectedIso = btn.dataset.iso;
+            renderCalendar();
+            renderAgendaList();
+          };
+        });
+      }
 
     function renderAgendaList() {
       const todayIso = toIsoDate(new Date());
@@ -2788,32 +3071,40 @@ ${safeMd}
 
       if (showUpcomingMode) {
         agendaDayTitle.textContent = 'Próximos eventos y pendientes';
-        list = agendaEvents.filter(e => (!e.isTask || !e.done) && e.date >= todayIso);
+        list = agendaEvents.filter(e => (!e.isTask || !e.done) && (e.endDate || e.date) >= todayIso);
       } else {
         agendaDayTitle.textContent = `Agenda del ${formatIsoEs(selectedIso)}`;
-        list = agendaEvents.filter(e => e.date === selectedIso);
+        list = agendaEvents.filter(e => eventCoversDay(e, selectedIso));
       }
 
       agendaCount.textContent = list.length ? `${list.length} elemento(s)` : '';
 
       if (!list.length) {
-        agendaItemsEl.innerHTML = '<small style="color:var(--text-muted)">Sin eventos anotados. Usa <code>@DD-MM-YYYY HH:MM</code> en cualquier nota.</small>';
+        agendaItemsEl.innerHTML = '<small style="color:var(--text-muted)">Sin eventos anotados. Usa <code>@DD-MM-YYYY</code>, <code>@DD-MM-YYYY 10:00-12:00</code> o <code>@DD-MM-YYYY..DD-MM-YYYY</code> en cualquier nota.</small>';
         return;
       }
 
-      agendaItemsEl.innerHTML = list.map((ev, i) => `
+      agendaItemsEl.innerHTML = list.map((ev, i) => {
+        const isMulti = (ev.endDate || ev.date) > ev.date;
+        const timing = formatAgendaTiming(ev, showUpcomingMode ? null : selectedIso);
+        const timingHtml = isMulti
+          ? `<span class="agenda-range-badge">${escapeHtml(timing)}</span>`
+          : (ev.time ? `<span class="agenda-time-badge">${escapeHtml(timing)}</span>` : '<span>Todo el día</span>');
+
+        return `
         <div class="agenda-item ${ev.done ? 'done' : ''}" data-idx="${i}">
           ${ev.isTask ? `<input type="checkbox" ${ev.done ? 'checked' : ''}/>` : '<span style="margin-top:2px;">•</span>'}
           <div class="agenda-item-main">
             <div class="agenda-item-text">${escapeHtml(ev.text)}</div>
             <div class="agenda-item-meta">
-              ${showUpcomingMode ? `<span>${formatIsoEs(ev.date)}</span>` : ''}
-              ${ev.time ? `<span class="agenda-time-badge">${escapeHtml(ev.time)}</span>` : '<span>Todo el día</span>'}
+              ${showUpcomingMode && !isMulti ? `<span>${formatIsoEs(ev.date)}</span>` : ''}
+              ${timingHtml}
               <a class="agenda-file-link" data-file="${escapeHtml(ev.file)}">📄 ${escapeHtml(ev.file)}</a>
             </div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       agendaItemsEl.querySelectorAll('.agenda-item').forEach((row, i) => {
         const ev = list[i];
@@ -2830,7 +3121,6 @@ ${safeMd}
               ev.done = newDone;
               row.classList.toggle('done', newDone);
               renderCalendar();
-              // Si la nota modificada es la que está abierta, recargarla en el editor
               if (ev.file === currentFile) {
                 await loadDocument(currentFile, false);
               }
@@ -2843,6 +3133,49 @@ ${safeMd}
           renderSidebar();
         };
       });
+    }
+
+    function eventCoversDay(ev, isoDay) {
+      const end = ev.endDate || ev.date;
+      return ev.date <= isoDay && end >= isoDay;
+    }
+
+    function diffDaysIso(startIso, endIso) {
+      const [y1, m1, d1] = startIso.split('-').map(Number);
+      const [y2, m2, d2] = endIso.split('-').map(Number);
+      return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+    }
+
+    function shortEsDate(iso) {
+      const [, m, d] = iso.split('-');
+      return `${d}/${m}`;
+    }
+
+    function formatAgendaTiming(ev, contextDayIso = null) {
+      const end = ev.endDate || ev.date;
+      const isMulti = end > ev.date;
+
+      if (!isMulti) {
+        if (ev.time && ev.endTime) return `🕒 ${ev.time}–${ev.endTime}`;
+        if (ev.time) return `🕒 ${ev.time}`;
+        return '📅 Todo el día';
+      }
+
+      const total = ev.daysTotal || (diffDaysIso(ev.date, end) + 1);
+      const span = `${shortEsDate(ev.date)} → ${shortEsDate(end)}`;
+      let dayTag = `${total} días (${span})`;
+
+      if (contextDayIso && eventCoversDay(ev, contextDayIso)) {
+        const dayNum = diffDaysIso(ev.date, contextDayIso) + 1;
+        let edgeTime = '';
+        if (contextDayIso === ev.date && ev.time) edgeTime = ` · Inicio ${ev.time}`;
+        else if (contextDayIso === end && ev.endTime) edgeTime = ` · Fin ${ev.endTime}`;
+        dayTag = `Día ${dayNum}/${total} (${span})${edgeTime}`;
+      } else if (ev.time || ev.endTime) {
+        dayTag = `${shortEsDate(ev.date)}${ev.time ? ' ' + ev.time : ''} → ${shortEsDate(end)}${ev.endTime ? ' ' + ev.endTime : ''}`;
+      }
+
+      return `📅 ${dayTag}`;
     }
 
     async function openAgendaModal() {

@@ -257,12 +257,112 @@ app.post('/api/admin/invites', auth.requireAuth, auth.requireAdmin, (req, res) =
   res.json(invite);
 });
 
+// --- Guía de demostración y Mapa-Índice dinámico del sistema de archivos ---
+function ensureDemoGuide(contentRoot) {
+  const guidePath = path.join(contentRoot, 'guia-mdmap.md');
+  if (fs.existsSync(guidePath)) return;
+
+  const demoContent = `---
+markmap:
+  colorDepth: 2
+---
+# Guía rápida de mdmap
+
+## 1. Jerarquía y Anexos
+- Cada encabezado (\`#\`, \`##\`, \`###\`) y cada viñeta crea una rama del mapa.
+- El texto normal escrito debajo de un nodo se convierte en un **anexo** accesible desde un punto gris:
+  Este párrafo aparece oculto tras el punto gris en Markmap v1 y como texto corrido en la vista Documento (Knit) y PDF.
+
+## 2. Fórmulas Matemáticas (KaTeX)
+- En línea: la equivalencia masa-energía es $E = mc^2$.
+- En bloque:
+$$\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$$
+
+## 3. Agenda Global y Tareas
+- [ ] Revisar pendientes de la semana @22-12-2026 10:00
+- [ ] Entrega de proyecto @28-12-2026
+- En el mapa y en Knit verás iconos discretos; en el **PDF** desaparecen por completo.
+
+## 4. Tablas y Bloques de Código
+| Vista | Uso principal |
+| :--- | :--- |
+| **Mapa** | Estructura visual, nodos plegables y presentación con Modo Foco |
+| **Documento** | Lectura estilo RStudio Knit con índice lateral y exportación PDF |
+
+\`\`\`javascript
+// Los bloques de código respetan símbolos como $ o @ sin alterarlos
+const saludo = "Hola mdmap @2026";
+\`\`\`
+`;
+  fs.writeFileSync(guidePath, demoContent, 'utf8');
+}
+
+function buildDirectoryIndexMarkdown(baseDir, currentDir = baseDir, depth = 1) {
+  const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+  const dirs = entries
+    .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const files = entries
+    .filter(e => e.isFile() && e.name.endsWith('.md'))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+  const lines = [];
+
+  for (const f of files) {
+    const rel = path.relative(baseDir, path.join(currentDir, f.name)).replace(/\\/g, '/');
+    const label = f.name.replace(/\.md$/i, '');
+    const link = `[${label}](?file=${encodeURIComponent(rel)})`;
+    if (depth === 1) {
+      lines.push(`## 📄 ${link}`);
+    } else {
+      const indent = '  '.repeat(Math.max(0, depth - 2));
+      lines.push(`${indent}- 📄 ${link}`);
+    }
+  }
+
+  for (const d of dirs) {
+    const subDir = path.join(currentDir, d.name);
+    if (depth <= 4) {
+      const hashes = '#'.repeat(depth + 1);
+      lines.push(`${hashes} 📁 ${d.name}`);
+    } else {
+      const indent = '  '.repeat(depth - 2);
+      lines.push(`${indent}- 📁 **${d.name}**`);
+    }
+    const subLines = buildDirectoryIndexMarkdown(baseDir, subDir, depth + 1);
+    if (subLines.length) lines.push(...subLines);
+  }
+
+  return lines;
+}
+
+app.get('/api/index-map', auth.requireAuth, (req, res) => {
+  try {
+    const { contentRoot } = getUserDirs(req.user.id);
+    ensureUserWelcomeDoc(req.user.id, req.user.username);
+    ensureDemoGuide(contentRoot);
+    const bodyLines = buildDirectoryIndexMarkdown(contentRoot);
+    const md = [
+      '---',
+      'markmap:',
+      '  colorDepth: 2',
+      '---',
+      '# 🗂️ Mapa de Archivos',
+      ...(bodyLines.length ? bodyLines : ['- *(Sin notas todavía)*'])
+    ].join('\n');
+    res.type('text/markdown; charset=utf-8').send(md);
+  } catch (err) {
+    res.status(500).send('Error al generar el mapa de archivos');
+  }
+});
+
 // ============================================================================
 // 6. API de Notas e Imágenes (100% aislada por req.user.id)
 // ============================================================================
 app.get('/api/files', auth.requireAuth, (req, res) => {
   const { contentRoot } = getUserDirs(req.user.id);
   ensureUserWelcomeDoc(req.user.id, req.user.username);
+  ensureDemoGuide(contentRoot);
   const files = walkMarkdownFiles(contentRoot, contentRoot);
   res.json(files);
 });
@@ -336,40 +436,85 @@ app.get('/images/:filename', auth.requireAuth, (req, res) => {
 });
 
 // --- Agenda global: extraer fechas de todas las notas .md del usuario ---
-function parseAgendaFromContent(filePath, content) {
+const AGENDA_DATE_RE = /@(\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2})(?:\s*-\s*(\d{2}:\d{2}))?)?(?:\.\.(\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?)?/g;
+
+function normalizeIsoDate(raw) {
+  if (!raw) return '';
+  if (/^\d{2}-\d{2}-\d{4}$/.test(raw)) {
+    const [dd, mm, yyyy] = raw.split('-');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  return raw;
+}
+
+function diffDaysUtc(startIso, endIso) {
+  const [y1, m1, d1] = startIso.split('-').map(Number);
+  const [y2, m2, d2] = endIso.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+}
+
+
+function diffDaysUtc(startIso, endIso) {
+  const [y1, m1, d1] = startIso.split('-').map(Number);
+  const [y2, m2, d2] = endIso.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+}
+
+function parseAgendaFromContent(relPath, content) {
   const events = [];
   const lines = content.split(/\r?\n/);
-  // Detecta @DD-MM-YYYY [HH:MM] o @YYYY-MM-DD [HH:MM]
-  const dateRe = /@(?:(\d{2})-(\d{2})-(\d{4})|(\d{4})-(\d{2})-(\d{2}))(?:\s+(\d{2}:\d{2}))?/;
+  let inFrontmatter = false;
+  let inCodeFence = false;
 
-  lines.forEach((line, idx) => {
-    const m = line.match(dateRe);
-    if (!m) return;
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (idx === 0 && trimmed === '---') { inFrontmatter = true; return; }
+    if (inFrontmatter) {
+      if (trimmed === '---') inFrontmatter = false;
+      return;
+    }
+    if (trimmed.startsWith('```')) { inCodeFence = !inCodeFence; return; }
+    if (inCodeFence) return;
 
-    const year = m[3] || m[4];
-    const month = m[2] || m[5];
-    const day = m[1] || m[6];
-    const isoDate = `${year}-${month}-${day}`;
-    const time = m[7] || null;
+    AGENDA_DATE_RE.lastIndex = 0;
+    const match = AGENDA_DATE_RE.exec(rawLine);
+    if (!match) return;
 
-    const taskMatch = line.match(/^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/);
+    let startDate = normalizeIsoDate(match[1]);
+    let startTime = match[2] || '';
+    const sameDayEndTime = match[3] || '';
+    let endDate = match[4] ? normalizeIsoDate(match[4]) : startDate;
+    let endTime = match[4] ? (match[5] || '') : sameDayEndTime;
+
+    if (endDate < startDate) {
+      [startDate, endDate] = [endDate, startDate];
+      [startTime, endTime] = [endTime, startTime];
+    }
+
+    const daysTotal = diffDaysUtc(startDate, endDate) + 1;
+    const taskMatch = rawLine.match(/^\s*[-*+]\s+\[([ xX])\]\s*/);
     const isTask = Boolean(taskMatch);
-    const done = isTask && taskMatch[1].toLowerCase() === 'x';
+    const done = Boolean(taskMatch && taskMatch[1].toLowerCase() === 'x');
 
-    let text = isTask
-      ? taskMatch[2]
-      : line.replace(/^\s*(?:[-*+]\s+|#{1,6}\s+)/, '');
-
-    text = text.replace(dateRe, '').trim() || '(Sin título)';
+    const cleanText = rawLine
+      .replace(/^\s*[-*+]\s+\[[ xX]\]\s*/, '')
+      .replace(/^\s*(?:#{1,6}|[-*+])\s+/, '')
+      .replace(AGENDA_DATE_RE, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
 
     events.push({
-      file: filePath,
+      file: relPath,
       lineIndex: idx,
-      date: isoDate,
-      time,
-      text,
+      date: startDate,
+      endDate,
+      time: startTime,
+      endTime,
+      isRange: endDate > startDate,
+      daysTotal,
       isTask,
-      done
+      done,
+      text: cleanText || relPath.replace(/\.md$/i, '')
     });
   });
 
