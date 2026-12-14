@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mdmap-pwa-v36';
+const CACHE_NAME = 'mdmap-pwa-v40';
 
 // Solo assets públicos y estáticos (nunca '/', '/index.html' ni '/images/')
 const PRECACHE_ASSETS = [
@@ -95,7 +95,14 @@ self.addEventListener('fetch', (e) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'mdmap Agenda', body: 'Tienes un recordatorio pendiente.', tag: 'mdmap-agenda', file: '' };
+  let data = {
+    title: 'mdmap Agenda',
+    body: 'Tienes un recordatorio pendiente.',
+    tag: 'mdmap-agenda',
+    file: '',
+    actionToken: '',
+    actions: []
+  };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch {
@@ -109,16 +116,55 @@ self.addEventListener('push', (event) => {
       renotify: true,
       icon: '/icon-192.png',
       badge: '/icon-192.png',
-      data: { file: data.file || '' }
+      actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : [],
+      data: {
+        file: data.file || '',
+        actionToken: data.actionToken || ''
+      }
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const targetFile = event.notification.data?.file || '';
-  const targetUrl = targetFile ? `/?file=${encodeURIComponent(targetFile)}` : '/';
+  const notif = event.notification;
+  const action = event.action || '';
+  const targetFile = notif.data?.file || '';
+  const actionToken = notif.data?.actionToken || '';
+  notif.close();
 
+  // Botones de acción rápida en segundo plano (sin abrir la app)
+  if ((action === 'done' || action === 'snooze') && actionToken) {
+    event.waitUntil(
+      fetch('/api/push/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action, token: actionToken })
+      })
+        .then(async (res) => {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          if (action === 'done' && targetFile) {
+            const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+            for (const client of windowClients) {
+              if (client.url.startsWith(self.location.origin)) {
+                client.postMessage({ type: 'NOTE_UPDATED', file: targetFile });
+              }
+            }
+          }
+        })
+        .catch(() =>
+          self.registration.showNotification('mdmap · Acción no aplicada', {
+            body: 'No se pudo conectar con el servidor. Abre la nota para actualizarla.',
+            tag: 'mdmap-action-error',
+            icon: '/icon-192.png'
+          })
+        )
+    );
+    return;
+  }
+
+  // Toque en el cuerpo de la notificación: enfocar o abrir la nota
+  const targetUrl = targetFile ? `/?file=${encodeURIComponent(targetFile)}` : '/';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {

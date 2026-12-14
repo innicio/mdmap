@@ -861,6 +861,148 @@ function initVapid() {
 
 const VAPID_KEYS = initVapid();
 
+const PUSH_SNOOZE_FILE = path.join(PUSH_DATA_DIR, 'push-snoozes.json');
+
+function signPushActionToken(payloadObj) {
+  const data = { ...payloadObj, exp: Date.now() + 48 * 3600 * 1000 };
+  const body = Buffer.from(JSON.stringify(data), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', VAPID_KEYS.privateKey)
+    .update(body)
+    .digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyPushActionToken(token) {
+  if (typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  const expected = crypto
+    .createHmac('sha256', VAPID_KEYS.privateKey)
+    .update(body)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expBuf = Buffer.from(expected, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function buildPushPayload({ uid, file, lineIndex, text, isTask, timingDesc, tag, titleOverride, bodyOverride, isTest = false }) {
+  const actionToken = signPushActionToken({
+    uid,
+    file: file || '',
+    lineIndex: Number.isInteger(lineIndex) ? lineIndex : -1,
+    text: text || '',
+    isTask: Boolean(isTask),
+    timingDesc: timingDesc || '',
+    isTest: Boolean(isTest)
+  });
+
+  const actions = [];
+  if (isTask && !isTest) {
+    actions.push({ action: 'done', title: '✓ Marcar hecha' });
+  }
+  actions.push({ action: 'snooze', title: '⏰ +15 min' });
+
+  return {
+    title: titleOverride || `📅 ${text}`,
+    body: bodyOverride || `${timingDesc} · ${file}`,
+    tag,
+    file: file || '',
+    isTask: Boolean(isTask),
+    actionToken,
+    actions
+  };
+}
+
+function findUncheckedTaskLine(lines, lineIndex, text) {
+  if (Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < lines.length && /\[\s\]/.test(lines[lineIndex])) {
+    return lineIndex;
+  }
+  const needle = String(text || '').trim().slice(0, 32).toLowerCase();
+  if (!needle) return -1;
+  return lines.findIndex(l => /^\s*[-*+]\s+\[\s\]/.test(l) && l.toLowerCase().includes(needle));
+}
+
+function isTaskAlreadyDone(uid, file, lineIndex, text) {
+  try {
+    const target = resolveSafeMdPath(uid, file);
+    if (!target || !fs.existsSync(target.resolved)) return false;
+    const lines = fs.readFileSync(target.resolved, 'utf8').split(/\r?\n/);
+    if (Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < lines.length && /\[[xX]\]/.test(lines[lineIndex])) {
+      return true;
+    }
+    const needle = String(text || '').trim().slice(0, 32).toLowerCase();
+    return Boolean(needle && lines.some(l => /^\s*[-*+]\s+\[[xX]\]/.test(l) && l.toLowerCase().includes(needle)));
+  } catch {
+    return false;
+  }
+}
+
+app.post('/api/push/action', (req, res) => {
+  try {
+    const { action, token } = req.body || {};
+    const data = verifyPushActionToken(token);
+    if (!data) return res.status(401).json({ error: 'Token de acción inválido o caducado' });
+
+    if (action === 'done') {
+      if (!data.isTask || data.isTest || !data.file) {
+        return res.status(400).json({ error: 'El aviso no corresponde a una tarea editable' });
+      }
+      const target = resolveSafeMdPath(data.uid, data.file);
+      if (!target || !fs.existsSync(target.resolved)) {
+        return res.status(404).json({ error: 'Archivo no encontrado' });
+      }
+
+      const lines = fs.readFileSync(target.resolved, 'utf8').split(/\r?\n/);
+      const idx = findUncheckedTaskLine(lines, data.lineIndex, data.text);
+      if (idx >= 0) {
+        lines[idx] = lines[idx].replace(/\[\s\]/, '[x]');
+        fs.writeFileSync(target.resolved, lines.join('\n'), 'utf8');
+      }
+
+      // Cancelar cualquier aplazamiento pendiente de esta misma tarea
+      const snoozes = readJsonFile(PUSH_SNOOZE_FILE, []);
+      const cleaned = snoozes.filter(
+        s => !(String(s.userId) === String(data.uid) && s.file === data.file && s.text === data.text)
+      );
+      if (cleaned.length !== snoozes.length) writeJsonFile(PUSH_SNOOZE_FILE, cleaned);
+
+      return res.json({ ok: true, action: 'done', file: data.file, updated: idx >= 0 });
+    }
+
+    if (action === 'snooze') {
+      const snoozes = readJsonFile(PUSH_SNOOZE_FILE, []);
+      snoozes.push({
+        id: crypto.randomBytes(8).toString('hex'),
+        userId: data.uid,
+        file: data.file,
+        lineIndex: data.lineIndex,
+        text: data.text,
+        isTask: data.isTask,
+        isTest: data.isTest,
+        timingDesc: data.timingDesc,
+        fireAt: Date.now() + 15 * 60 * 1000
+      });
+      writeJsonFile(PUSH_SNOOZE_FILE, snoozes);
+      return res.json({ ok: true, action: 'snooze', snoozedMinutes: 15 });
+    }
+
+    return res.status(400).json({ error: 'Acción desconocida' });
+  } catch {
+    return res.status(500).json({ error: 'Error procesando la acción Push' });
+  }
+});
+
 function getNowInTimezone(tz = PUSH_TZ) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: tz,
@@ -965,12 +1107,19 @@ app.post('/api/push/test', auth.requireAuth, async (req, res) => {
   const expiredEndpoints = new Set();
   let sent = 0;
   for (const rec of mine) {
-    const r = await sendPushToRecord(rec, {
-      title: '🔔 Prueba de mdmap',
-      body: 'Las notificaciones de tu Agenda Global funcionan en segundo plano.',
+    const testPayload = buildPushPayload({
+      uid: req.user.id,
+      file: 'doc.md',
+      lineIndex: -1,
+      text: 'Prueba de mdmap',
+      isTask: false,
+      timingDesc: 'Prueba',
       tag: 'mdmap-test',
-      file: 'doc.md'
+      titleOverride: '🔔 Prueba de mdmap',
+      bodyOverride: 'Las notificaciones y acciones rápidas funcionan en segundo plano.',
+      isTest: true
     });
+    const r = await sendPushToRecord(rec, testPayload);
     if (r.ok) sent++;
     else if (r.expired) expiredEndpoints.add(rec.subscription.endpoint);
   }
@@ -1064,12 +1213,15 @@ async function checkAndSendAgendaPushes() {
 
         if (sentLog[keyHash]) continue;
 
-        const payload = {
-          title: `📅 ${ev.text}`,
-          body: `${timingDesc} · ${ev.file}`,
-          tag: `mdmap-${keyHash.slice(0, 12)}`,
-          file: ev.file
-        };
+        const payload = buildPushPayload({
+          uid,
+          file: ev.file,
+          lineIndex: ev.lineIndex,
+          text: ev.text,
+          isTask: ev.isTask,
+          timingDesc,
+          tag: `mdmap-${keyHash.slice(0, 12)}`
+        });
 
         let anyOk = false;
         for (const rec of userSubs) {
@@ -1083,6 +1235,46 @@ async function checkAndSendAgendaPushes() {
           logChanged = true;
         }
       }
+    }
+
+    // Disparar recordatorios pospuestos que ya han vencido
+    const snoozes = readJsonFile(PUSH_SNOOZE_FILE, []);
+    if (snoozes.length) {
+      const remainingSnoozes = [];
+      let snoozeChanged = false;
+
+      for (const s of snoozes) {
+        if (nowTs < s.fireAt) {
+          remainingSnoozes.push(s);
+          continue;
+        }
+        snoozeChanged = true;
+        const userSubs = byUser.get(String(s.userId));
+        if (!userSubs || !userSubs.length) continue;
+
+        if (s.isTask && !s.isTest && s.file && isTaskAlreadyDone(s.userId, s.file, s.lineIndex, s.text)) {
+          continue;
+        }
+
+        const snoozePayload = buildPushPayload({
+          uid: s.userId,
+          file: s.file,
+          lineIndex: s.lineIndex,
+          text: s.text,
+          isTask: s.isTask,
+          timingDesc: s.timingDesc ? `${s.timingDesc} (pospuesto)` : 'Pospuesto',
+          tag: `mdmap-snooze-${s.id}`,
+          titleOverride: s.isTest ? '🔔 Recordatorio pospuesto (prueba)' : `⏰ ${s.text}`,
+          isTest: s.isTest
+        });
+
+        for (const rec of userSubs) {
+          const res = await sendPushToRecord(rec, snoozePayload);
+          if (!res.ok && res.expired) expiredEndpoints.add(rec.subscription.endpoint);
+        }
+      }
+
+      if (snoozeChanged) writeJsonFile(PUSH_SNOOZE_FILE, remainingSnoozes);
     }
 
     if (logChanged) writeJsonFile(PUSH_SENT_FILE, sentLog);

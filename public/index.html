@@ -567,6 +567,61 @@
     #btn-toggle-bottom-bar:hover { opacity: 1; color: var(--text-normal); }
     #btn-toggle-bottom-bar.bar-open { bottom: 54px; opacity: 0.9; }
 
+
+    /* Plegado de secciones y guías verticales de sangría en CodeMirror */
+    :root { --indent-guide: rgba(148, 163, 184, 0.38); }
+    body.theme-light { --indent-guide: rgba(100, 116, 139, 0.42); }
+
+    .cm-foldgutter { width: 16px; }
+    .cm-fold-marker {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 100%;
+      font-size: 11px;
+      line-height: 1;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      opacity: 0.8;
+      transition: opacity 0.12s ease, color 0.12s ease;
+    }
+    .CodeMirror-gutter-wrapper { z-index: 6; }
+    .cm-fold-marker {
+      width: 16px;
+      font-size: 13px;
+      pointer-events: auto;
+    }
+    .CodeMirror-gutters:hover .cm-fold-marker,
+    .cm-fold-marker.folded {
+      opacity: 1;
+    }
+    .cm-fold-marker:hover,
+    .cm-fold-marker.folded {
+      color: var(--accent);
+    }
+    .cm-fold-placeholder {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 0 6px;
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.35;
+      cursor: pointer;
+      vertical-align: middle;
+      user-select: none;
+    }
+    .cm-fold-placeholder:hover {
+      filter: brightness(1.1);
+    }
+    @media (max-width: 768px) {
+      .cm-foldgutter { display: none; }
+    }
+
     /* Barra Contextual sobre el Teclado Virtual (anclada al flex del editor, nunca se descuelga) */
     #keyboard-toolbar {
       flex: 0 0 auto;
@@ -1668,6 +1723,289 @@
     cm.on('changes', scheduleBreadcrumbUpdate);
     scheduleBreadcrumbUpdate();
 
+
+    // --- Plegado de secciones (Code Folding) y Guías Verticales de Sangría ---
+    const FOLD_GUTTER_ID = 'cm-foldgutter';
+    const existingGutters = cm.getOption('gutters') || [];
+    const nextGutters = existingGutters.includes('CodeMirror-linenumbers')
+      ? [...existingGutters]
+      : ['CodeMirror-linenumbers', ...existingGutters];
+    if (!nextGutters.includes(FOLD_GUTTER_ID)) {
+      nextGutters.push(FOLD_GUTTER_ID);
+    }
+    cm.setOption('gutters', nextGutters);
+
+    let foldRangesMap = new Map();
+    let foldRefreshRaf = null;
+    let foldNeedsRecompute = true;
+
+    function getIndentCols(lineStr) {
+      const m = String(lineStr || '').match(/^[\t ]*/);
+      return m ? m[0].replace(/\t/g, '  ').length : 0;
+    }
+
+    function computeDocFoldMap() {
+      const map = new Map();
+      const total = cm.lineCount();
+      if (!total) return map;
+
+      const lines = new Array(total);
+      for (let i = 0; i < total; i++) lines[i] = cm.getLine(i) || '';
+
+      let i = 0;
+      // 1. Frontmatter YAML en línea 0
+      if (lines[0].trim() === '---') {
+        for (let j = 1; j < total; j++) {
+          if (lines[j].trim() === '---') {
+            if (j > 0) map.set(0, { endLine: j, kind: 'yaml' });
+            i = j + 1;
+            break;
+          }
+        }
+      }
+
+      const inCode = new Uint8Array(total);
+      const headings = [];
+      let fenceStart = -1;
+      let fenceMarker = '';
+
+      for (let row = i; row < total; row++) {
+        const trimmed = lines[row].trim();
+        const fenceMatch = trimmed.match(/^(```|~~~)/);
+        if (fenceMatch) {
+          if (fenceStart === -1) {
+            fenceStart = row;
+            fenceMarker = fenceMatch[1];
+            inCode[row] = 1;
+          } else if (fenceMatch[1] === fenceMarker) {
+            inCode[row] = 1;
+            if (row > fenceStart) map.set(fenceStart, { endLine: row, kind: 'code' });
+            fenceStart = -1;
+            fenceMarker = '';
+          } else {
+            inCode[row] = 1;
+          }
+          continue;
+        }
+        if (fenceStart !== -1) {
+          inCode[row] = 1;
+          continue;
+        }
+
+        const hMatch = lines[row].match(/^(#{1,6})\s+/);
+        if (hMatch) {
+          headings.push({ line: row, level: hMatch[1].length });
+        }
+      }
+
+      // 2. Encabezados (# .. ######)
+      for (let hIdx = 0; hIdx < headings.length; hIdx++) {
+        const h = headings[hIdx];
+        let nextBoundary = total;
+        for (let k = hIdx + 1; k < headings.length; k++) {
+          if (headings[k].level <= h.level) {
+            nextBoundary = headings[k].line;
+            break;
+          }
+        }
+        let endLine = nextBoundary - 1;
+        while (endLine > h.line && lines[endLine].trim() === '') endLine--;
+        if (endLine > h.line) {
+          map.set(h.line, { endLine, kind: 'heading', level: h.level });
+        }
+      }
+
+      // 3. Ítems de lista con hijos o anexos sangrados
+      const listRe = /^[\t ]*(?:[-*+]|\d+\.)\s+/;
+      for (let row = i; row < total; row++) {
+        if (inCode[row] || map.has(row)) continue;
+        if (!listRe.test(lines[row])) continue;
+
+        const baseIndent = getIndentCols(lines[row]);
+        let lastContent = row;
+        for (let j = row + 1; j < total; j++) {
+          const t = lines[j].trim();
+          if (t === '') continue;
+          if (!inCode[j] && /^#{1,6}\s+/.test(lines[j])) break;
+          const jIndent = getIndentCols(lines[j]);
+          if (jIndent <= baseIndent) break;
+          lastContent = j;
+        }
+        if (lastContent > row) {
+          map.set(row, { endLine: lastContent, kind: 'list' });
+        }
+      }
+
+      return map;
+    }
+
+    function getFoldMarkAtLine(lineNo) {
+      const lineText = cm.getLine(lineNo);
+      if (lineText === undefined) return null;
+      const marks = cm.findMarksAt({ line: lineNo, ch: lineText.length });
+      return marks.find(m => m.__mdmapFold && m.find()?.from.line === lineNo) || null;
+    }
+
+    function makeFoldMarkerEl(lineNo, isFolded) {
+      const handle = cm.getLineHandle(lineNo);
+      const span = document.createElement('span');
+      span.className = 'cm-fold-marker' + (isFolded ? ' folded' : '');
+      span.textContent = isFolded ? '▸' : '▾';
+      span.title = isFolded ? 'Desplegar sección' : 'Plegar sección';
+      span.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const ln = handle ? cm.getLineNumber(handle) : lineNo;
+        if (ln !== null && ln !== undefined) toggleFoldAtLine(ln);
+      });
+      return span;
+    }
+
+    function renderVisibleFoldMarkers() {
+      const vp = cm.getViewport();
+      const from = Math.max(0, vp.from - 5);
+      const to = Math.min(cm.lineCount(), vp.to + 5);
+      cm.operation(() => {
+        for (let line = from; line < to; line++) {
+          const folded = Boolean(getFoldMarkAtLine(line));
+          if (folded || foldRangesMap.has(line)) {
+            cm.setGutterMarker(line, FOLD_GUTTER_ID, makeFoldMarkerEl(line, folded));
+          } else {
+            cm.setGutterMarker(line, FOLD_GUTTER_ID, null);
+          }
+        }
+      });
+    }
+
+    function scheduleFoldGutterRefresh(recompute = true) {
+      if (recompute) foldNeedsRecompute = true;
+      if (foldRefreshRaf) return;
+      foldRefreshRaf = requestAnimationFrame(() => {
+        foldRefreshRaf = null;
+        if (foldNeedsRecompute) {
+          foldRangesMap = computeDocFoldMap();
+          foldNeedsRecompute = false;
+        }
+        renderVisibleFoldMarkers();
+      });
+    }
+
+    function foldLine(lineNo) {
+      if (getFoldMarkAtLine(lineNo)) return false;
+      const range = foldRangesMap.get(lineNo);
+      if (!range || range.endLine <= lineNo) return false;
+
+      const startText = cm.getLine(lineNo);
+      const endText = cm.getLine(range.endLine);
+      if (startText === undefined || endText === undefined) return false;
+
+      const hiddenCount = range.endLine - lineNo;
+      const widget = document.createElement('span');
+      widget.className = 'cm-fold-placeholder';
+      widget.textContent = `··· +${hiddenCount} lín.`;
+      widget.title = `Desplegar ${hiddenCount} líneas`;
+
+      const mark = cm.markText(
+        { line: lineNo, ch: startText.length },
+        { line: range.endLine, ch: endText.length },
+        { collapsed: true, clearOnEnter: true, replacedWith: widget }
+      );
+      mark.__mdmapFold = true;
+      mark.__mdmapStartLine = lineNo;
+
+      widget.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        mark.clear();
+      });
+      mark.on('clear', () => scheduleFoldGutterRefresh(false));
+      cm.setGutterMarker(lineNo, FOLD_GUTTER_ID, makeFoldMarkerEl(lineNo, true));
+      return true;
+    }
+
+    function toggleFoldAtLine(lineNo) {
+      if (foldNeedsRecompute || !foldRangesMap.size) {
+        foldRangesMap = computeDocFoldMap();
+        foldNeedsRecompute = false;
+      }
+      const existing = getFoldMarkAtLine(lineNo);
+      if (existing) {
+        existing.clear();
+        return;
+      }
+      if (foldRangesMap.has(lineNo)) {
+        foldLine(lineNo);
+        return;
+      }
+      // Si el cursor está dentro de una sección, plegar su contenedor más cercano
+      let bestLine = -1;
+      for (const [start, range] of foldRangesMap.entries()) {
+        if (start < lineNo && range.endLine >= lineNo && start > bestLine) {
+          bestLine = start;
+        }
+      }
+      if (bestLine >= 0) foldLine(bestLine);
+    }
+
+    function unfoldAllSections() {
+      cm.operation(() => {
+        cm.getAllMarks().forEach(m => { if (m.__mdmapFold) m.clear(); });
+      });
+      scheduleFoldGutterRefresh(false);
+    }
+
+    function foldAllLevel2Headings() {
+      foldRangesMap = computeDocFoldMap();
+      cm.operation(() => {
+        for (const [line, info] of foldRangesMap.entries()) {
+          if (info.kind === 'heading' && info.level === 2) {
+            foldLine(line);
+          }
+        }
+      });
+      renderVisibleFoldMarkers();
+    }
+
+    cm.on('gutterClick', (_, line, gutter, e) => {
+      if (e?.target?.closest?.('.cm-fold-marker')) return;
+      if (gutter === FOLD_GUTTER_ID) toggleFoldAtLine(line);
+    });
+    cm.on('changes', () => scheduleFoldGutterRefresh(true));
+    cm.on('viewportChange', () => scheduleFoldGutterRefresh(false));
+
+    // Atajos de teclado en escritorio (sin conflicto en teclado español)
+    cm.addKeyMap({
+      'Alt-Q': () => toggleFoldAtLine(cm.getCursor().line),
+      'Shift-Alt-Q': () => {
+        const anyFolded = cm.getAllMarks().some(m => m.__mdmapFold);
+        if (anyFolded) unfoldAllSections();
+        else foldAllLevel2Headings();
+      }
+    });
+
+    // Guías verticales de sangría por cada 2 espacios / tabulación
+    cm.on('renderLine', (instance, line, elt) => {
+      const cols = getIndentCols(line.text);
+      const levels = Math.floor(cols / 2);
+      if (levels <= 0) return;
+
+      const cw = instance.defaultCharWidth();
+      const usePx = cw > 2;
+      const step = usePx ? `${(cw * 2).toFixed(2)}px` : '2ch';
+      const totalWidth = usePx ? `${(levels * cw * 2).toFixed(2)}px` : `${levels * 2}ch`;
+      const leftOffset = usePx ? `${(4 + Math.round(cw * 0.4)).toFixed(1)}px` : '7px';
+
+      elt.style.backgroundImage = `repeating-linear-gradient(to right, var(--indent-guide) 0px, var(--indent-guide) 1px, transparent 1px, transparent ${step})`;
+      elt.style.backgroundPosition = `${leftOffset} 0`;
+      elt.style.backgroundSize = `${totalWidth} 100%`;
+      elt.style.backgroundRepeat = 'no-repeat';
+    });
+
+    scheduleFoldGutterRefresh(true);
+    cm.refresh();
+
     // --- Alternar entre Mapa Mental y Documento Maquetado (Knit) ---
     function setViewerMode(wantKnit) {
       isKnitView = wantKnit;
@@ -2452,6 +2790,9 @@
       { name: '🎨 Alternar Color Sólido por Rama', action: () => toggleSolidColor() },
       { name: '📏 Configurar Ancho de Texto (wrapWidth)', action: () => promptWrapText() },
       { name: '🌓 Cambiar Tema Oscuro / Claro', action: () => toggleTheme() },
+      { name: '📐 Plegar / Desplegar sección actual (Alt+Q)', action: () => toggleFoldAtLine(cm.getCursor().line) },
+      { name: '📦 Plegar todos los bloques principales (##)', action: () => foldAllLevel2Headings() },
+      { name: '📂 Desplegar todo el documento', action: () => unfoldAllSections() },
       { name: '➕ Crear Nueva Nota Markdown', action: () => document.getElementById('btn-new-file').click() },
       { name: '✏️ Renombrar Nota Actual', action: () => document.getElementById('btn-rename-file').click() },
       { name: '⬇️ Exportar Mapa a SVG', action: () => document.getElementById('export-svg').click() },
@@ -3753,6 +4094,15 @@ ${safeMd}
           expandAncestors(e.data.file);
           await loadDocument(e.data.file, true);
           renderSidebar();
+        } else if (e.data?.type === 'NOTE_UPDATED' && e.data.file) {
+          if (currentFile === e.data.file) {
+            await loadDocument(currentFile, false);
+          }
+          if (!agendaBackdrop.classList.contains('hidden')) {
+            await fetchAgenda();
+            renderCalendar();
+            renderAgendaList();
+          }
         }
       });
     }
