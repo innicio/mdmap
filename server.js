@@ -2,6 +2,8 @@ const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
 const auth = require('./auth');
+const crypto = require('crypto');
+const webpush = require('web-push');
 
 const app = express();
 const PORT = Number(process.env.PORT || 9000);
@@ -580,6 +582,523 @@ app.post('/api/agenda/toggle', auth.requireAuth, (req, res) => {
     res.status(500).json({ error: 'No se pudo actualizar la tarea' });
   }
 });
+
+// --- Exportación y Suscripción de Agenda en formato iCalendar (.ics / RFC 5545) ---
+const ICS_TOKENS_FILE = path.join(
+  typeof DATA_DIR !== 'undefined' ? DATA_DIR : path.join(__dirname, 'data'),
+  'ics-tokens.json'
+);
+
+function readIcsTokens() {
+  try {
+    if (!fs.existsSync(ICS_TOKENS_FILE)) return {};
+    return JSON.parse(fs.readFileSync(ICS_TOKENS_FILE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function writeIcsTokens(store) {
+  fs.mkdirSync(path.dirname(ICS_TOKENS_FILE), { recursive: true });
+  fs.writeFileSync(ICS_TOKENS_FILE, JSON.stringify(store, null, 2), 'utf8');
+}
+
+function getOrCreateUserIcsToken(userId, contentRoot, rotate = false) {
+  const store = readIcsTokens();
+  let existing = null;
+  for (const [tok, meta] of Object.entries(store)) {
+    if (String(meta.userId) === String(userId)) {
+      existing = tok;
+      if (rotate) delete store[tok];
+    }
+  }
+  if (existing && !rotate) {
+    store[existing].contentRoot = contentRoot;
+    writeIcsTokens(store);
+    return existing;
+  }
+  const fresh = crypto.randomBytes(24).toString('hex');
+  store[fresh] = { userId, contentRoot };
+  writeIcsTokens(store);
+  return fresh;
+}
+
+function findIcsTokenRecord(token) {
+  if (!token || token.length < 32) return null;
+  const store = readIcsTokens();
+  const inBuf = Buffer.from(token, 'utf8');
+  for (const [storedTok, meta] of Object.entries(store)) {
+    const stBuf = Buffer.from(storedTok, 'utf8');
+    if (stBuf.length === inBuf.length && crypto.timingSafeEqual(stBuf, inBuf)) {
+      return meta;
+    }
+  }
+  return null;
+}
+
+function requireAuthOrIcsToken(req, res, next) {
+  const token = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+  if (token) {
+    const rec = findIcsTokenRecord(token);
+    if (!rec) return res.status(401).type('text/plain').send('Token de suscripción inválido');
+    req.icsUserId = rec.userId;
+    req.icsContentRoot = rec.contentRoot;
+    return next();
+  }
+  return auth.requireAuth(req, res, () => {
+    const { contentRoot } = getUserDirs(req.user.id);
+    req.icsUserId = req.user.id;
+    req.icsContentRoot = contentRoot;
+    next();
+  });
+}
+
+function escapeIcsText(str) {
+  return String(str || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
+function foldIcsLine(line) {
+  const chunks = [];
+  let current = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const chBytes = Buffer.byteLength(ch, 'utf8');
+    const limit = chunks.length === 0 ? 75 : 74;
+    if (bytes + chBytes > limit) {
+      chunks.push(current);
+      current = ch;
+      bytes = chBytes;
+    } else {
+      current += ch;
+      bytes += chBytes;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.join('\r\n ');
+}
+
+function addDaysIso(iso, days) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+function addMinutesToLocal(isoDate, hhmm, minutesToAdd) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const [hh, mm] = hhmm.split(':').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, hh, mm + minutesToAdd, 0));
+  const yy = dt.getUTCFullYear();
+  const mo = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const da = String(dt.getUTCDate()).padStart(2, '0');
+  const h2 = String(dt.getUTCHours()).padStart(2, '0');
+  const m2 = String(dt.getUTCMinutes()).padStart(2, '0');
+  return `${yy}${mo}${da}T${h2}${m2}00`;
+}
+
+function buildIcsCalendar(events, userId) {
+  const nowStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const tz = process.env.TZ || 'Europe/Madrid';
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//mdmap//Agenda Global//ES',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:mdmap Agenda',
+    `X-WR-TIMEZONE:${tz}`,
+    'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
+    'X-PUBLISHED-TTL:PT1H'
+  ];
+
+  for (const ev of events) {
+    const startCompact = ev.date.replace(/-/g, '');
+    const endDate = ev.endDate || ev.date;
+    const endCompact = endDate.replace(/-/g, '');
+    const isMulti = endDate > ev.date;
+    const hasTime = Boolean(ev.time || ev.endTime);
+
+    const uidHash = crypto
+      .createHash('sha1')
+      .update(`${userId}|${ev.file}|${ev.date}|${endDate}|${ev.time || ''}|${ev.text}`)
+      .digest('hex');
+
+    const prefix = ev.isTask ? (ev.done ? '[✓] ' : '[ ] ') : '';
+    const summary = escapeIcsText(prefix + ev.text);
+    const desc = escapeIcsText(`Nota: ${ev.file} (línea ${ev.lineIndex + 1})`);
+
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:${uidHash}@mdmap`);
+    lines.push(`DTSTAMP:${nowStamp}`);
+
+    if (!hasTime) {
+      // RFC 5545: DTEND en eventos de día completo es exclusivo (+1 día)
+      const exclusiveEnd = addDaysIso(endDate, 1).replace(/-/g, '');
+      lines.push(`DTSTART;VALUE=DATE:${startCompact}`);
+      lines.push(`DTEND;VALUE=DATE:${exclusiveEnd}`);
+    } else if (!isMulti) {
+      const startTime = ev.time || '09:00';
+      const dtStart = `${startCompact}T${startTime.replace(':', '')}00`;
+      let dtEnd;
+      if (ev.endTime) {
+        const endIso = ev.endTime <= startTime ? addDaysIso(ev.date, 1) : ev.date;
+        dtEnd = `${endIso.replace(/-/g, '')}T${ev.endTime.replace(':', '')}00`;
+      } else {
+        dtEnd = addMinutesToLocal(ev.date, startTime, 60);
+      }
+      lines.push(`DTSTART:${dtStart}`);
+      lines.push(`DTEND:${dtEnd}`);
+    } else {
+      const startTime = ev.time || '09:00';
+      const endTime = ev.endTime || '23:59';
+      lines.push(`DTSTART:${startCompact}T${startTime.replace(':', '')}00`);
+      lines.push(`DTEND:${endCompact}T${endTime.replace(':', '')}00`);
+    }
+
+    lines.push(`SUMMARY:${summary}`);
+    lines.push(`DESCRIPTION:${desc}`);
+    lines.push('STATUS:CONFIRMED');
+
+    // Aviso nativo 15 min antes para eventos con hora y no completados
+    if (hasTime && !ev.done) {
+      lines.push('BEGIN:VALARM');
+      lines.push('ACTION:DISPLAY');
+      lines.push(`DESCRIPTION:${summary}`);
+      lines.push('TRIGGER:-PT15M');
+      lines.push('END:VALARM');
+    }
+
+    lines.push('END:VEVENT');
+  }
+
+  lines.push('END:VCALENDAR');
+  return lines.map(foldIcsLine).join('\r\n') + '\r\n';
+}
+
+app.get('/api/agenda/ics-token', auth.requireAuth, (req, res) => {
+  try {
+    const { contentRoot } = getUserDirs(req.user.id);
+    const token = getOrCreateUserIcsToken(req.user.id, contentRoot, false);
+    res.json({ token });
+  } catch {
+    res.status(500).json({ error: 'No se pudo obtener el token .ics' });
+  }
+});
+
+app.post('/api/agenda/ics-token/rotate', auth.requireAuth, (req, res) => {
+  try {
+    const { contentRoot } = getUserDirs(req.user.id);
+    const token = getOrCreateUserIcsToken(req.user.id, contentRoot, true);
+    res.json({ token });
+  } catch {
+    res.status(500).json({ error: 'No se pudo regenerar el token .ics' });
+  }
+});
+
+app.get('/api/agenda.ics', requireAuthOrIcsToken, (req, res) => {
+  try {
+    const hideDone = req.query.hideDone === '1' || req.query.hideDone === 'true';
+    const files = walkMdFiles(req.icsContentRoot);
+    let allEvents = [];
+    for (const f of files) {
+      const text = fs.readFileSync(f.full, 'utf8');
+      allEvents.push(...parseAgendaFromContent(f.rel, text));
+    }
+    if (hideDone) {
+      allEvents = allEvents.filter(ev => !(ev.isTask && ev.done));
+    }
+    const ics = buildIcsCalendar(allEvents, req.icsUserId);
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', 'inline; filename="mdmap-agenda.ics"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(ics);
+  } catch {
+    res.status(500).type('text/plain').send('Error al generar el calendario .ics');
+  }
+});
+
+// --- Notificaciones Web Push (VAPID) para Agenda Global ---
+const PUSH_DATA_DIR = typeof DATA_DIR !== 'undefined' ? DATA_DIR : path.join(__dirname, 'data');
+const VAPID_FILE = path.join(PUSH_DATA_DIR, 'vapid-keys.json');
+const PUSH_SUBS_FILE = path.join(PUSH_DATA_DIR, 'push-subscriptions.json');
+const PUSH_SENT_FILE = path.join(PUSH_DATA_DIR, 'push-sent.json');
+const PUSH_TZ = process.env.TZ || 'Europe/Madrid';
+
+function readJsonFile(filePath, fallback) {
+  try {
+    if (!fs.existsSync(filePath)) return fallback;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonFile(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function initVapid() {
+  let keys = null;
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    keys = {
+      publicKey: process.env.VAPID_PUBLIC_KEY.trim(),
+      privateKey: process.env.VAPID_PRIVATE_KEY.trim()
+    };
+  } else {
+    keys = readJsonFile(VAPID_FILE, null);
+    if (!keys || !keys.publicKey || !keys.privateKey) {
+      keys = webpush.generateVAPIDKeys();
+      writeJsonFile(VAPID_FILE, keys);
+    }
+  }
+  const subject = process.env.VAPID_SUBJECT || 'mailto:agenda@mdmap.app';
+  webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
+  return keys;
+}
+
+const VAPID_KEYS = initVapid();
+
+function getNowInTimezone(tz = PUSH_TZ) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date());
+
+  const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+  const isoDate = `${map.year}-${map.month}-${map.day}`;
+  const minutes = Number(map.hour) * 60 + Number(map.minute);
+  return { isoDate, minutes, hhmm: `${map.hour}:${map.minute}` };
+}
+
+function parseHhmmToMinutes(hhmm) {
+  const m = String(hhmm || '').match(/^(\d{2}):(\d{2})$/);
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+async function sendPushToRecord(rec, payloadObj) {
+  try {
+    await webpush.sendNotification(rec.subscription, JSON.stringify(payloadObj), { TTL: 3600 });
+    return { ok: true };
+  } catch (err) {
+    const expired = err && (err.statusCode === 404 || err.statusCode === 410);
+    return { ok: false, expired, statusCode: err?.statusCode || 0, message: err?.message || 'Error push' };
+  }
+}
+
+app.get('/api/push/public-key', auth.requireAuth, (req, res) => {
+  res.json({ publicKey: VAPID_KEYS.publicKey });
+});
+
+app.get('/api/push/status', auth.requireAuth, (req, res) => {
+  const subs = readJsonFile(PUSH_SUBS_FILE, []).filter(s => String(s.userId) === String(req.user.id));
+  const first = subs[0] || {};
+  res.json({
+    devices: subs.length,
+    leadMinutes: Number.isFinite(first.leadMinutes) ? first.leadMinutes : 15,
+    allDayTime: first.allDayTime || '09:00'
+  });
+});
+
+app.post('/api/push/subscribe', auth.requireAuth, (req, res) => {
+  try {
+    const { subscription, leadMinutes = 15, allDayTime = '09:00' } = req.body || {};
+    if (!subscription || !subscription.endpoint || !subscription.keys) {
+      return res.status(400).json({ error: 'Suscripción Push inválida' });
+    }
+    const { contentRoot } = getUserDirs(req.user.id);
+    const cleanLead = Math.max(0, Math.min(180, Number(leadMinutes) || 0));
+    const cleanAllDay = /^\d{2}:\d{2}$/.test(allDayTime) ? allDayTime : '09:00';
+
+    const subs = readJsonFile(PUSH_SUBS_FILE, []);
+    const idx = subs.findIndex(s => s.subscription?.endpoint === subscription.endpoint);
+    const record = {
+      userId: req.user.id,
+      contentRoot,
+      subscription,
+      leadMinutes: cleanLead,
+      allDayTime: cleanAllDay,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (idx >= 0) subs[idx] = record;
+    else subs.push(record);
+
+    // Sincronizar preferencias en los demás dispositivos del mismo usuario
+    for (const s of subs) {
+      if (String(s.userId) === String(req.user.id)) {
+        s.leadMinutes = cleanLead;
+        s.allDayTime = cleanAllDay;
+      }
+    }
+
+    writeJsonFile(PUSH_SUBS_FILE, subs);
+    res.json({ ok: true, leadMinutes: cleanLead, allDayTime: cleanAllDay });
+  } catch {
+    res.status(500).json({ error: 'No se pudo guardar la suscripción Push' });
+  }
+});
+
+app.post('/api/push/unsubscribe', auth.requireAuth, (req, res) => {
+  const endpoint = req.body?.endpoint;
+  if (!endpoint) return res.status(400).json({ error: 'Falta endpoint' });
+  const subs = readJsonFile(PUSH_SUBS_FILE, []).filter(
+    s => !(String(s.userId) === String(req.user.id) && s.subscription?.endpoint === endpoint)
+  );
+  writeJsonFile(PUSH_SUBS_FILE, subs);
+  res.json({ ok: true });
+});
+
+app.post('/api/push/test', auth.requireAuth, async (req, res) => {
+  const subs = readJsonFile(PUSH_SUBS_FILE, []);
+  const mine = subs.filter(s => String(s.userId) === String(req.user.id));
+  if (!mine.length) return res.status(404).json({ error: 'No hay dispositivos suscritos' });
+
+  const expiredEndpoints = new Set();
+  let sent = 0;
+  for (const rec of mine) {
+    const r = await sendPushToRecord(rec, {
+      title: '🔔 Prueba de mdmap',
+      body: 'Las notificaciones de tu Agenda Global funcionan en segundo plano.',
+      tag: 'mdmap-test',
+      file: 'doc.md'
+    });
+    if (r.ok) sent++;
+    else if (r.expired) expiredEndpoints.add(rec.subscription.endpoint);
+  }
+
+  if (expiredEndpoints.size) {
+    writeJsonFile(
+      PUSH_SUBS_FILE,
+      subs.filter(s => !expiredEndpoints.has(s.subscription?.endpoint))
+    );
+  }
+  res.json({ sent, total: mine.length });
+});
+
+let pushCheckRunning = false;
+async function checkAndSendAgendaPushes() {
+  if (pushCheckRunning) return;
+  pushCheckRunning = true;
+  try {
+    const subs = readJsonFile(PUSH_SUBS_FILE, []);
+    if (!subs.length) return;
+
+    const { isoDate: todayIso, minutes: nowMin } = getNowInTimezone(PUSH_TZ);
+    const sentLog = readJsonFile(PUSH_SENT_FILE, {});
+    const nowTs = Date.now();
+    let logChanged = false;
+
+    // Purgar registros de hace más de 48h
+    for (const [k, ts] of Object.entries(sentLog)) {
+      if (nowTs - ts > 48 * 3600 * 1000) {
+        delete sentLog[k];
+        logChanged = true;
+      }
+    }
+
+    // Agrupar dispositivos por usuario para leer sus notas una sola vez
+    const byUser = new Map();
+    for (const rec of subs) {
+      const uid = String(rec.userId);
+      if (!byUser.has(uid)) byUser.set(uid, []);
+      byUser.get(uid).push(rec);
+    }
+
+    const expiredEndpoints = new Set();
+
+    for (const [uid, userSubs] of byUser.entries()) {
+      const contentRoot = userSubs[0].contentRoot;
+      if (!contentRoot || !fs.existsSync(contentRoot)) continue;
+
+      const leadMinutes = Number.isFinite(userSubs[0].leadMinutes) ? userSubs[0].leadMinutes : 15;
+      const allDayTarget = parseHhmmToMinutes(userSubs[0].allDayTime || '09:00') ?? 540;
+
+      const files = walkMdFiles(contentRoot);
+      const events = [];
+      for (const f of files) {
+        try {
+          const text = fs.readFileSync(f.full, 'utf8');
+          events.push(...parseAgendaFromContent(f.rel, text));
+        } catch {}
+      }
+
+      for (const ev of events) {
+        if (ev.isTask && ev.done) continue;
+        if (ev.date !== todayIso) continue;
+
+        let shouldFire = false;
+        let timingDesc = '';
+
+        if (ev.time) {
+          const evMin = parseHhmmToMinutes(ev.time);
+          if (evMin !== null) {
+            const triggerMin = Math.max(0, evMin - leadMinutes);
+            if (nowMin >= triggerMin && nowMin <= evMin) {
+              shouldFire = true;
+              timingDesc = ev.endTime ? `${ev.time}–${ev.endTime}` : ev.time;
+            }
+          }
+        } else {
+          // Evento de día completo o inicio de intervalo: avisar en la hora matinal configurada
+          if (nowMin >= allDayTarget && nowMin <= allDayTarget + 5) {
+            shouldFire = true;
+            timingDesc = ev.isRange ? `Del ${ev.date} al ${ev.endDate}` : 'Todo el día';
+          }
+        }
+
+        if (!shouldFire) continue;
+
+        const keyHash = crypto
+          .createHash('sha1')
+          .update(`${uid}|${ev.file}|${ev.date}|${ev.time || 'allday'}|${ev.text}`)
+          .digest('hex');
+
+        if (sentLog[keyHash]) continue;
+
+        const payload = {
+          title: `📅 ${ev.text}`,
+          body: `${timingDesc} · ${ev.file}`,
+          tag: `mdmap-${keyHash.slice(0, 12)}`,
+          file: ev.file
+        };
+
+        let anyOk = false;
+        for (const rec of userSubs) {
+          const res = await sendPushToRecord(rec, payload);
+          if (res.ok) anyOk = true;
+          else if (res.expired) expiredEndpoints.add(rec.subscription.endpoint);
+        }
+
+        if (anyOk) {
+          sentLog[keyHash] = nowTs;
+          logChanged = true;
+        }
+      }
+    }
+
+    if (logChanged) writeJsonFile(PUSH_SENT_FILE, sentLog);
+    if (expiredEndpoints.size) {
+      writeJsonFile(
+        PUSH_SUBS_FILE,
+        subs.filter(s => !expiredEndpoints.has(s.subscription?.endpoint))
+      );
+    }
+  } finally {
+    pushCheckRunning = false;
+  }
+}
+
+setTimeout(checkAndSendAgendaPushes, 15000);
+setInterval(checkAndSendAgendaPushes, 60000);
 
 // ============================================================================
 // 7. Arranque

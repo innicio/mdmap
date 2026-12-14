@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mdmap-pwa-v33';
+const CACHE_NAME = 'mdmap-pwa-v36';
 
 // Solo assets públicos y estáticos (nunca '/', '/index.html' ni '/images/')
 const PRECACHE_ASSETS = [
@@ -91,5 +91,46 @@ self.addEventListener('fetch', (e) => {
         return res;
       })
       .catch(() => caches.match(e.request).then((c) => c || Response.error()))
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let data = { title: 'mdmap Agenda', body: 'Tienes un recordatorio pendiente.', tag: 'mdmap-agenda', file: '' };
+  try {
+    if (event.data) data = { ...data, ...event.data.json() };
+  } catch {
+    if (event.data) data.body = event.data.text();
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      tag: data.tag || 'mdmap-agenda',
+      renotify: true,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      data: { file: data.file || '' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetFile = event.notification.data?.file || '';
+  const targetUrl = targetFile ? `/?file=${encodeURIComponent(targetFile)}` : '/';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          client.focus();
+          if (targetFile) {
+            client.postMessage({ type: 'OPEN_NOTE', file: targetFile });
+          }
+          return;
+        }
+      }
+      return clients.openWindow(targetUrl);
+    })
   );
 });

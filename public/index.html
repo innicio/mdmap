@@ -355,6 +355,72 @@
       flex-direction: column; background: var(--bg-primary); overflow: hidden;
     }
 
+    /* Barra de ubicación / anidación (Breadcrumbs) en el editor */
+    #editor-breadcrumbs {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      min-height: 28px;
+      padding: 3px 10px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    #editor-breadcrumbs::-webkit-scrollbar { display: none; }
+    .crumb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 2px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1.25;
+    }
+    .crumb-btn:hover {
+      background: var(--bg-primary);
+      color: var(--text-normal);
+    }
+    .crumb-btn.current {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .crumb-tag {
+      font-size: 10px;
+      font-weight: 700;
+      font-family: monospace;
+      opacity: 0.8;
+      padding: 0 3px;
+      border-radius: 3px;
+      background: var(--bg-primary);
+    }
+    .crumb-text {
+      max-width: 170px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .crumb-sep {
+      opacity: 0.45;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    @media (max-width: 768px) {
+      #editor-breadcrumbs { padding: 3px 8px; }
+      .crumb-text { max-width: 125px; }
+    }
+
     /* Web Component Markmap v1 */
     markmap-view {
       flex: 1;
@@ -624,6 +690,59 @@
       text-overflow: ellipsis; white-space: nowrap;
     }
 
+    #agenda-ics-panel {
+      padding: 10px 16px;
+      background: var(--bg-primary);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    #agenda-ics-panel.hidden { display: none; }
+    .agenda-ics-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    #agenda-ics-url {
+      flex: 1;
+      min-width: 180px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-normal);
+      font-family: monospace;
+      font-size: 11.5px;
+    }
+
+    #agenda-push-panel {
+      padding: 10px 16px;
+      background: var(--bg-primary);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    #agenda-push-panel.hidden { display: none; }
+    .agenda-push-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .agenda-push-row select {
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-normal);
+      font-size: 12px;
+    }
+
     /* ====================================================================
        MEDIA QUERY MÓVIL (< 768px)
        ==================================================================== */
@@ -712,9 +831,54 @@
       <div class="agenda-header">
         <h3>📅 Agenda Global</h3>
         <div class="header-group">
+          <button type="button" id="btn-agenda-push" title="Notificaciones Push en este dispositivo">🔔</button>
+          <button type="button" id="btn-agenda-ics" title="Exportar o suscribir en el calendario (.ics)">📲 .ics</button>
           <button type="button" id="btn-agenda-upcoming">Próximos</button>
           <button type="button" id="btn-agenda-today">Hoy</button>
           <button type="button" id="btn-agenda-close" class="icon-btn" title="Cerrar">✕</button>
+        </div>
+      </div>
+      <div id="agenda-ics-panel" class="hidden">
+        <div class="agenda-ics-row">
+          <button type="button" id="btn-ics-download" class="primary">↓ Descargar .ics</button>
+          <a id="link-ics-webcal" class="btn-like" style="padding:5px 10px;border-radius:6px;border:1px solid var(--border);text-decoration:none;color:var(--text-normal);font-size:12px;">📅 Abrir suscripción</a>
+          <label style="display:flex;align-items:center;gap:5px;margin-left:auto;color:var(--text-muted);cursor:pointer;">
+            <input type="checkbox" id="ics-hide-done" checked/> Ocultar tareas hechas
+          </label>
+        </div>
+        <div class="agenda-ics-row">
+          <input type="text" id="agenda-ics-url" readonly placeholder="Cargando enlace privado..."/>
+          <button type="button" id="btn-ics-copy">Copiar URL</button>
+          <button type="button" id="btn-ics-rotate" title="Invalida el enlace anterior y crea uno nuevo">↻ Regenerar</button>
+        </div>
+        <small style="color:var(--text-muted);">
+          Descarga para importar una vez, o suscríbete con la URL privada en Apple Calendar, Google Calendar o ICSx5 (Android).
+        </small>
+      </div>
+      <div id="agenda-push-panel" class="hidden">
+        <div class="agenda-push-row">
+          <button type="button" id="btn-push-toggle" class="primary">🔔 Activar avisos aquí</button>
+          <button type="button" id="btn-push-test" disabled>Probar aviso</button>
+          <span id="push-status-text" style="color:var(--text-muted);font-size:12px;">Comprobando...</span>
+        </div>
+        <div class="agenda-push-row">
+          <label>Antelación:
+            <select id="push-lead-select">
+              <option value="0">A la hora exacta</option>
+              <option value="10">10 min antes</option>
+              <option value="15" selected>15 min antes</option>
+              <option value="30">30 min antes</option>
+              <option value="60">1 hora antes</option>
+            </select>
+          </label>
+          <label>Eventos todo el día:
+            <select id="push-allday-select">
+              <option value="08:00">08:00</option>
+              <option value="09:00" selected>09:00</option>
+              <option value="10:00">10:00</option>
+              <option value="20:00">20:00</option>
+            </select>
+          </label>
         </div>
       </div>
       <div class="agenda-body">
@@ -806,6 +970,9 @@
           <button type="button" id="btn-replace-all">Todos</button>
           <button type="button" id="btn-find-close" title="Cerrar">✕</button>
         </div>
+
+        <!-- Barra fija de ubicación / anidación (Breadcrumbs del editor) -->
+        <div id="editor-breadcrumbs" aria-label="Ubicación actual en el documento"></div>
 
         <textarea id="markdown"></textarea>
 
@@ -1349,6 +1516,157 @@
         if (!isKnitView && mmView.mm) mmView.mm.fit();
       }).observe(mmView);
     }
+
+    // --- Barra fija de ubicación / anidación (Breadcrumbs del editor) ---
+    const editorBreadcrumbsEl = document.getElementById('editor-breadcrumbs');
+    let lastBreadcrumbKey = '';
+    let breadcrumbRaf = null;
+
+    function cleanCrumbText(raw) {
+      return String(raw || '')
+        .replace(/@(\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})(?:\s+\d{2}:\d{2}(?:\s*-\s*\d{2}:\d{2})?)?(?:\.\.(\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})(?:\s+\d{2}:\d{2})?)?/g, '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/<[^>]+>/g, '')
+        .replace(/[*_`~]+/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function computeEditorBreadcrumbs() {
+      const curLine = cm.getCursor().line;
+      const headings = [];
+      const lists = [];
+      let inFrontmatter = false;
+      let inCodeFence = false;
+      let fenceStartLine = 0;
+      let fenceLang = '';
+
+      for (let i = 0; i <= curLine; i++) {
+        const line = cm.getLine(i) || '';
+        const trimmed = line.trim();
+
+        if (i === 0 && trimmed === '---') {
+          inFrontmatter = true;
+          continue;
+        }
+        if (inFrontmatter) {
+          if (trimmed === '---') inFrontmatter = false;
+          continue;
+        }
+
+        const fenceMatch = trimmed.match(/^(```|~~~)(.*)$/);
+        if (fenceMatch) {
+          if (!inCodeFence) {
+            inCodeFence = true;
+            fenceStartLine = i;
+            fenceLang = fenceMatch[2].trim();
+          } else {
+            inCodeFence = false;
+            fenceLang = '';
+          }
+          continue;
+        }
+        if (inCodeFence) continue;
+
+        const hMatch = line.match(/^(#{1,6})\s+(.+)$/);
+        if (hMatch) {
+          const level = hMatch[1].length;
+          while (headings.length && headings[headings.length - 1].level >= level) {
+            headings.pop();
+          }
+          headings.push({
+            level,
+            badge: `H${level}`,
+            text: cleanCrumbText(hMatch[2]) || `Sección H${level}`,
+            line: i
+          });
+          lists.length = 0;
+          continue;
+        }
+
+        const listMatch = line.match(/^(\s*)(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?(.+)$/);
+        if (listMatch) {
+          const indent = listMatch[1].replace(/\t/g, '  ').length;
+          while (lists.length && lists[lists.length - 1].indent >= indent) {
+            lists.pop();
+          }
+          lists.push({
+            indent,
+            badge: '•',
+            text: cleanCrumbText(listMatch[2]) || 'Elemento',
+            line: i
+          });
+          continue;
+        }
+
+        if (trimmed.length > 0) {
+          const indent = (line.match(/^(\s*)/)[1] || '').replace(/\t/g, '  ').length;
+          while (lists.length && lists[lists.length - 1].indent >= indent) {
+            lists.pop();
+          }
+        }
+      }
+
+      if (inFrontmatter) {
+        return [{ badge: 'YAML', text: 'Frontmatter', line: 0 }];
+      }
+
+      const trail = headings.map(h => ({ badge: h.badge, text: h.text, line: h.line }));
+      // Añadir hasta los 2 niveles más profundos de lista activa para no saturar la barra
+      for (const item of lists.slice(-2)) {
+        trail.push({ badge: item.badge, text: item.text, line: item.line });
+      }
+      if (inCodeFence) {
+        trail.push({ badge: 'CODE', text: fenceLang || 'Bloque de código', line: fenceStartLine });
+      }
+
+      if (!trail.length) {
+        const docLabel = (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE)
+          ? 'Mapa de Archivos'
+          : (currentFile || 'doc.md').split('/').pop();
+        trail.push({ badge: '📄', text: docLabel, line: 0 });
+      }
+
+      return trail;
+    }
+
+    function updateEditorBreadcrumbs() {
+      if (!editorBreadcrumbsEl) return;
+      const trail = computeEditorBreadcrumbs();
+      const key = trail.map(c => `${c.badge}:${c.line}:${c.text}`).join('|');
+      if (key === lastBreadcrumbKey) return;
+      lastBreadcrumbKey = key;
+
+      editorBreadcrumbsEl.innerHTML = trail.map((item, idx) => {
+        const isLast = idx === trail.length - 1;
+        const sep = idx > 0 ? '<span class="crumb-sep">›</span>' : '';
+        return `${sep}<button type="button" class="crumb-btn${isLast ? ' current' : ''}" data-line="${item.line}" title="${escapeHtml(item.text)} (línea ${item.line + 1})"><span class="crumb-tag">${escapeHtml(item.badge)}</span><span class="crumb-text">${escapeHtml(item.text)}</span></button>`;
+      }).join('');
+
+      editorBreadcrumbsEl.querySelectorAll('.crumb-btn').forEach(btn => {
+        btn.onclick = () => {
+          const targetLine = Number(btn.dataset.line);
+          cm.focus();
+          cm.setCursor({ line: targetLine, ch: 0 });
+          cm.scrollIntoView({ line: targetLine, ch: 0 }, 80);
+        };
+      });
+
+      // En móvil o rutas muy largas, mantener visible el nivel activo al final
+      editorBreadcrumbsEl.scrollLeft = editorBreadcrumbsEl.scrollWidth;
+    }
+
+    function scheduleBreadcrumbUpdate() {
+      if (breadcrumbRaf) cancelAnimationFrame(breadcrumbRaf);
+      breadcrumbRaf = requestAnimationFrame(() => {
+        breadcrumbRaf = null;
+        updateEditorBreadcrumbs();
+      });
+    }
+
+    cm.on('cursorActivity', scheduleBreadcrumbUpdate);
+    cm.on('changes', scheduleBreadcrumbUpdate);
+    scheduleBreadcrumbUpdate();
 
     // --- Alternar entre Mapa Mental y Documento Maquetado (Knit) ---
     function setViewerMode(wantKnit) {
@@ -3219,6 +3537,226 @@ ${safeMd}
       renderAgendaList();
     };
 
+    // --- Exportar y suscribir calendario .ics ---
+    const agendaIcsPanel = document.getElementById('agenda-ics-panel');
+    const agendaIcsUrlInput = document.getElementById('agenda-ics-url');
+    const icsHideDoneChk = document.getElementById('ics-hide-done');
+    const linkIcsWebcal = document.getElementById('link-ics-webcal');
+    let cachedIcsToken = null;
+
+    function updateIcsLinks() {
+      if (!cachedIcsToken) return;
+      const hideParam = icsHideDoneChk.checked ? '&hideDone=1' : '';
+      const fullUrl = `${window.location.origin}/api/agenda.ics?token=${encodeURIComponent(cachedIcsToken)}${hideParam}`;
+      agendaIcsUrlInput.value = fullUrl;
+      linkIcsWebcal.href = fullUrl.replace(/^https?:/, 'webcal:');
+    }
+
+    async function loadIcsToken(forceRotate = false) {
+      agendaIcsUrlInput.value = 'Generando enlace...';
+      const url = forceRotate ? '/api/agenda/ics-token/rotate' : '/api/agenda/ics-token';
+      const res = await fetch(url, { method: forceRotate ? 'POST' : 'GET' });
+      if (!res.ok) {
+        agendaIcsUrlInput.value = 'Error al obtener token';
+        return;
+      }
+      const data = await res.json();
+      cachedIcsToken = data.token;
+      updateIcsLinks();
+    }
+
+    document.getElementById('btn-agenda-ics').onclick = async () => {
+      const opening = agendaIcsPanel.classList.toggle('hidden') === false;
+      if (opening && !cachedIcsToken) {
+        await loadIcsToken(false);
+      }
+    };
+
+    icsHideDoneChk.onchange = updateIcsLinks;
+
+    document.getElementById('btn-ics-download').onclick = () => {
+      const q = icsHideDoneChk.checked ? '?hideDone=1' : '';
+      const a = document.createElement('a');
+      a.href = `/api/agenda.ics${q}`;
+      a.download = 'mdmap-agenda.ics';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
+
+    document.getElementById('btn-ics-copy').onclick = async () => {
+      if (!agendaIcsUrlInput.value) return;
+      try {
+        await navigator.clipboard.writeText(agendaIcsUrlInput.value);
+      } catch {
+        agendaIcsUrlInput.select();
+        document.execCommand('copy');
+      }
+      const btn = document.getElementById('btn-ics-copy');
+      const prev = btn.textContent;
+      btn.textContent = '✓ Copiada';
+      setTimeout(() => { btn.textContent = prev; }, 1500);
+    };
+
+    document.getElementById('btn-ics-rotate').onclick = async () => {
+      if (!confirm('¿Regenerar el enlace privado? Las suscripciones anteriores dejarán de actualizarse.')) return;
+      await loadIcsToken(true);
+    };
+
+    // --- Notificaciones Web Push (VAPID) ---
+    const agendaPushPanel = document.getElementById('agenda-push-panel');
+    const btnPushToggle = document.getElementById('btn-push-toggle');
+    const btnPushTest = document.getElementById('btn-push-test');
+    const pushStatusText = document.getElementById('push-status-text');
+    const pushLeadSelect = document.getElementById('push-lead-select');
+    const pushAllDaySelect = document.getElementById('push-allday-select');
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = atob(base64);
+      const output = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i++) output[i] = rawData.charCodeAt(i);
+      return output;
+    }
+
+    async function getActivePushSub() {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+      const reg = await navigator.serviceWorker.ready;
+      return reg.pushManager.getSubscription();
+    }
+
+    async function refreshPushUi() {
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        pushStatusText.textContent = 'No soportado en este navegador (requiere HTTPS/PWA).';
+        btnPushToggle.disabled = true;
+        btnPushTest.disabled = true;
+        return;
+      }
+
+      const [sub, statusRes] = await Promise.all([
+        getActivePushSub(),
+        fetch('/api/push/status').then(r => r.ok ? r.json() : null).catch(() => null)
+      ]);
+
+      if (statusRes) {
+        pushLeadSelect.value = String(statusRes.leadMinutes ?? 15);
+        pushAllDaySelect.value = statusRes.allDayTime || '09:00';
+      }
+
+      if (Notification.permission === 'denied') {
+        pushStatusText.textContent = 'Permiso bloqueado en el navegador.';
+        btnPushToggle.textContent = '🔔 Permiso bloqueado';
+        btnPushToggle.disabled = true;
+        btnPushTest.disabled = true;
+        return;
+      }
+
+      btnPushToggle.disabled = false;
+      if (sub) {
+        const count = statusRes?.devices || 1;
+        pushStatusText.textContent = `Activo en este dispositivo (${count} en total).`;
+        btnPushToggle.textContent = '🔕 Desactivar aquí';
+        btnPushToggle.classList.remove('primary');
+        btnPushTest.disabled = false;
+      } else {
+        pushStatusText.textContent = 'Inactivo en este dispositivo.';
+        btnPushToggle.textContent = '🔔 Activar avisos aquí';
+        btnPushToggle.classList.add('primary');
+        btnPushTest.disabled = true;
+      }
+    }
+
+    async function savePushSubscription(sub) {
+      const res = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription: sub.toJSON(),
+          leadMinutes: Number(pushLeadSelect.value),
+          allDayTime: pushAllDaySelect.value
+        })
+      });
+      if (!res.ok) throw new Error('Error guardando suscripción');
+    }
+
+    document.getElementById('btn-agenda-push').onclick = async () => {
+      const opening = agendaPushPanel.classList.toggle('hidden') === false;
+      if (opening) {
+        agendaIcsPanel?.classList.add('hidden');
+        await refreshPushUi();
+      }
+    };
+
+    btnPushToggle.onclick = async () => {
+      try {
+        btnPushToggle.disabled = true;
+        const existing = await getActivePushSub();
+        if (existing) {
+          await fetch('/api/push/unsubscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: existing.endpoint })
+          });
+          await existing.unsubscribe();
+        } else {
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') {
+            await refreshPushUi();
+            return;
+          }
+          const keyRes = await fetch('/api/push/public-key');
+          if (!keyRes.ok) throw new Error('Sin clave VAPID');
+          const { publicKey } = await keyRes.json();
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey)
+          });
+          await savePushSubscription(sub);
+        }
+      } catch (err) {
+        pushStatusText.textContent = `Error: ${err.message}`;
+      } finally {
+        await refreshPushUi();
+      }
+    };
+
+    const syncPushPrefs = async () => {
+      const sub = await getActivePushSub();
+      if (!sub) return;
+      try {
+        await savePushSubscription(sub);
+        pushStatusText.textContent = 'Preferencias actualizadas.';
+      } catch {
+        pushStatusText.textContent = 'No se pudieron guardar las preferencias.';
+      }
+    };
+    pushLeadSelect.onchange = syncPushPrefs;
+    pushAllDaySelect.onchange = syncPushPrefs;
+
+    btnPushTest.onclick = async () => {
+      pushStatusText.textContent = 'Enviando aviso de prueba...';
+      const res = await fetch('/api/push/test', { method: 'POST' });
+      if (res.ok) {
+        const data = await res.json();
+        pushStatusText.textContent = `Enviado a ${data.sent} dispositivo(s).`;
+      } else {
+        pushStatusText.textContent = 'Error al enviar el aviso de prueba.';
+      }
+    };
+
+    // Abrir la nota correspondiente al tocar una notificación Push
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', async (e) => {
+        if (e.data?.type === 'OPEN_NOTE' && e.data.file) {
+          expandAncestors(e.data.file);
+          await loadDocument(e.data.file, true);
+          renderSidebar();
+        }
+      });
+    }
+
     // Botón rápido 📅 en la barra del teclado móvil: inserta la fecha de hoy lista para editar
     const kbDateBtn = document.getElementById('kb-date');
     if (kbDateBtn) {
@@ -3235,7 +3773,9 @@ ${safeMd}
 
     if (await initAccount()) {
       applyMapConfig();
-      await loadFileList('doc.md');
+      const urlFile = new URLSearchParams(window.location.search).get('file');
+      await loadFileList(urlFile || 'doc.md');
+      if (urlFile) history.replaceState(null, '', window.location.pathname);
       await refreshImageList();
     }
   </script>

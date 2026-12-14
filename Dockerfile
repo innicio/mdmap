@@ -12,6 +12,8 @@ RUN npm run build
 # --- Etapa 2: Imagen final de producción ---
 FROM node:22-alpine
 
+RUN apk add --no-cache tzdata
+
 ENV NODE_ENV=production
 WORKDIR /app
 
