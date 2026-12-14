@@ -798,6 +798,276 @@
       font-size: 12px;
     }
 
+    /* --- Vista Tablero / Kanban --- */
+    #board-viewer {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-primary);
+      color: var(--text-normal);
+    }
+    #board-viewer.active { display: flex; }
+
+    .board-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .board-filters, .board-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .board-filter-btn {
+      padding: 4px 9px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-primary);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .board-filter-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .board-summary {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .board-columns {
+      flex: 1;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+    .board-empty {
+      margin: auto;
+      max-width: 380px;
+      text-align: center;
+      padding: 24px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .board-col {
+      width: 290px;
+      flex-shrink: 0;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .board-col.drag-over {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .board-col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .board-col-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .board-col-title:hover { color: var(--accent); }
+    .board-col-count {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg-primary);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .board-cards {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 44px;
+    }
+    .board-card {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: grab;
+      transition: transform 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+    .board-card:hover { border-color: var(--accent); }
+    .board-card.dragging { opacity: 0.4; cursor: grabbing; }
+    .board-card.drop-before { border-top: 3px solid var(--accent); }
+    .board-card.drop-after { border-bottom: 3px solid var(--accent); }
+    .board-card.done { opacity: 0.65; }
+    .board-card.done .board-card-text { text-decoration: line-through; color: var(--text-muted); }
+
+    .board-card-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .board-card-top input[type="checkbox"] {
+      margin-top: 3px;
+      cursor: pointer;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+    .board-card-text {
+      font-size: 13px;
+      line-height: 1.4;
+      word-break: break-word;
+      flex: 1;
+    }
+    .board-card-text code {
+      font-size: 11.5px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--bg-secondary);
+    }
+    .board-card-subs {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .board-card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .board-card-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .board-date-pill {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .board-card-btns {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin-left: auto;
+    }
+    .board-mini-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .board-mini-btn:hover {
+      background: var(--bg-secondary);
+      color: var(--text-normal);
+    }
+
+    .board-col-foot {
+      padding: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .board-add-card-btn {
+      width: 100%;
+      text-align: left;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px dashed var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .board-add-card-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .board-quick-form {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .board-quick-form input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--accent);
+      background: var(--bg-primary);
+      color: var(--text-normal);
+      font-size: 12.5px;
+    }
+    .board-quick-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 768px) {
+      .board-columns {
+        scroll-snap-type: x proximity;
+        padding: 10px;
+      }
+      .board-col {
+        width: 82vw;
+        max-width: 310px;
+        scroll-snap-align: start;
+      }
+    }
+
     /* ====================================================================
        MEDIA QUERY MÓVIL (< 768px)
        ==================================================================== */
@@ -1058,6 +1328,21 @@
         <div id="knit-viewer">
           <nav id="knit-toc"><h4>Contenido</h4><div id="knit-toc-list"></div></nav>
           <div id="knit-content"><article class="knit-body" id="knit-body"></article></div>
+        </div>
+        <!-- Tercera vista: Tablero Kanban a partir de ## y listas/tareas -->
+        <div id="board-viewer" aria-label="Vista Tablero Kanban">
+          <div class="board-toolbar">
+            <div class="board-filters">
+              <button type="button" class="board-filter-btn active" data-filter="all">Todas</button>
+              <button type="button" class="board-filter-btn" data-filter="tasks">Tareas</button>
+              <button type="button" class="board-filter-btn" data-filter="pending">Pendientes</button>
+            </div>
+            <div class="board-actions">
+              <span id="board-summary" class="board-summary"></span>
+              <button type="button" id="btn-board-add-col">+ Columna</button>
+            </div>
+          </div>
+          <div id="board-columns" class="board-columns"></div>
         </div>
       </div>
     </section>
@@ -1568,7 +1853,7 @@
     cm.on('change', () => render(false, false));
     if (window.ResizeObserver) {
       new ResizeObserver(() => {
-        if (!isKnitView && mmView.mm) mmView.mm.fit();
+        if (!mmView.classList.contains('hidden') && mmView.mm) mmView.mm.fit();
       }).observe(mmView);
     }
 
@@ -1739,6 +2024,132 @@
     let foldRefreshRaf = null;
     let foldNeedsRecompute = true;
 
+    const FOLD_STORAGE_KEY = 'mdmap-folded-sections-v1';
+    let isRestoringFolds = false;
+    let foldSaveTimer = null;
+
+    function isPersistableFoldFile(file) {
+      if (!file) return false;
+      if (typeof INDEX_MAP_FILE !== 'undefined' && file === INDEX_MAP_FILE) return false;
+      return true;
+    }
+
+    function readFoldStore() {
+      try {
+        const raw = localStorage.getItem(FOLD_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function writeFoldStore(store) {
+      try {
+        localStorage.setItem(FOLD_STORAGE_KEY, JSON.stringify(store));
+      } catch {}
+    }
+
+    function buildFoldLineKeys() {
+      const lineToKey = new Map();
+      const keyToLine = new Map();
+      const counts = new Map();
+      const sortedLines = [...foldRangesMap.keys()].sort((a, b) => a - b);
+
+      for (const line of sortedLines) {
+        const info = foldRangesMap.get(line);
+        const raw = (cm.getLine(line) || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+        const base = info.kind === 'yaml' ? 'yaml' : `${info.kind}:${raw}`;
+        const n = counts.get(base) || 0;
+        counts.set(base, n + 1);
+        const key = `${base}#${n}`;
+        lineToKey.set(line, key);
+        keyToLine.set(key, line);
+      }
+      return { lineToKey, keyToLine };
+    }
+
+    function saveFoldStateForFile(file = currentFile) {
+      if (!isPersistableFoldFile(file)) return;
+      if (foldNeedsRecompute || !foldRangesMap.size) {
+        foldRangesMap = computeDocFoldMap();
+        foldNeedsRecompute = false;
+      }
+
+      const { lineToKey } = buildFoldLineKeys();
+      const foldedKeys = [];
+      for (const m of cm.getAllMarks()) {
+        if (!m.__mdmapFold) continue;
+        const pos = m.find();
+        if (!pos) continue;
+        const key = lineToKey.get(pos.from.line);
+        if (key) foldedKeys.push(key);
+      }
+
+      const store = readFoldStore();
+      if (foldedKeys.length) {
+        store[file] = [...new Set(foldedKeys)];
+      } else {
+        delete store[file];
+      }
+      writeFoldStore(store);
+    }
+
+    function scheduleSaveFoldState() {
+      if (isLoadingFile || isRestoringFolds || !isPersistableFoldFile(currentFile)) return;
+      const targetFile = currentFile;
+      if (foldSaveTimer) clearTimeout(foldSaveTimer);
+      foldSaveTimer = setTimeout(() => {
+        foldSaveTimer = null;
+        if (!isLoadingFile && !isRestoringFolds && currentFile === targetFile) {
+          saveFoldStateForFile(targetFile);
+        }
+      }, 120);
+    }
+
+    function restoreFoldStateForFile(file = currentFile) {
+      if (foldSaveTimer) {
+        clearTimeout(foldSaveTimer);
+        foldSaveTimer = null;
+      }
+      foldRangesMap = computeDocFoldMap();
+      foldNeedsRecompute = false;
+
+      if (!isPersistableFoldFile(file)) {
+        renderVisibleFoldMarkers();
+        return;
+      }
+
+      const saved = readFoldStore()[file];
+      if (!Array.isArray(saved) || !saved.length) {
+        renderVisibleFoldMarkers();
+        return;
+      }
+
+      const { keyToLine } = buildFoldLineKeys();
+      const linesToFold = saved
+        .map(k => keyToLine.get(k))
+        .filter(ln => typeof ln === 'number')
+        .sort((a, b) => b - a);
+
+      if (!linesToFold.length) {
+        renderVisibleFoldMarkers();
+        return;
+      }
+
+      isRestoringFolds = true;
+      try {
+        cm.operation(() => {
+          for (const ln of linesToFold) {
+            foldLine(ln, { silent: true, file });
+          }
+        });
+      } finally {
+        isRestoringFolds = false;
+      }
+      renderVisibleFoldMarkers();
+    }
+
     function getIndentCols(lineStr) {
       const m = String(lineStr || '').match(/^[\t ]*/);
       return m ? m[0].replace(/\t/g, '  ').length : 0;
@@ -1891,7 +2302,7 @@
       });
     }
 
-    function foldLine(lineNo) {
+    function foldLine(lineNo, { silent = false, file = currentFile } = {}) {
       if (getFoldMarkAtLine(lineNo)) return false;
       const range = foldRangesMap.get(lineNo);
       if (!range || range.endLine <= lineNo) return false;
@@ -1913,6 +2324,7 @@
       );
       mark.__mdmapFold = true;
       mark.__mdmapStartLine = lineNo;
+      mark.__mdmapFile = file;
 
       widget.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
@@ -1920,8 +2332,17 @@
         e.stopPropagation();
         mark.clear();
       });
-      mark.on('clear', () => scheduleFoldGutterRefresh(false));
+      mark.on('clear', () => {
+        scheduleFoldGutterRefresh(false);
+        if (!isLoadingFile && !isRestoringFolds && mark.__mdmapFile === currentFile) {
+          scheduleSaveFoldState();
+        }
+      });
       cm.setGutterMarker(lineNo, FOLD_GUTTER_ID, makeFoldMarkerEl(lineNo, true));
+
+      if (!silent && !isLoadingFile && !isRestoringFolds) {
+        scheduleSaveFoldState();
+      }
       return true;
     }
 
@@ -1950,22 +2371,35 @@
     }
 
     function unfoldAllSections() {
-      cm.operation(() => {
-        cm.getAllMarks().forEach(m => { if (m.__mdmapFold) m.clear(); });
-      });
+      isRestoringFolds = true;
+      try {
+        cm.operation(() => {
+          cm.getAllMarks().forEach(m => { if (m.__mdmapFold) m.clear(); });
+        });
+      } finally {
+        isRestoringFolds = false;
+      }
       scheduleFoldGutterRefresh(false);
+      saveFoldStateForFile(currentFile);
     }
 
     function foldAllLevel2Headings() {
       foldRangesMap = computeDocFoldMap();
-      cm.operation(() => {
-        for (const [line, info] of foldRangesMap.entries()) {
-          if (info.kind === 'heading' && info.level === 2) {
-            foldLine(line);
+      foldNeedsRecompute = false;
+      isRestoringFolds = true;
+      try {
+        cm.operation(() => {
+          for (const [line, info] of foldRangesMap.entries()) {
+            if (info.kind === 'heading' && info.level === 2) {
+              foldLine(line, { silent: true });
+            }
           }
-        }
-      });
+        });
+      } finally {
+        isRestoringFolds = false;
+      }
       renderVisibleFoldMarkers();
+      saveFoldStateForFile(currentFile);
     }
 
     cm.on('gutterClick', (_, line, gutter, e) => {
@@ -2007,21 +2441,561 @@
     cm.refresh();
 
     // --- Alternar entre Mapa Mental y Documento Maquetado (Knit) ---
-    function setViewerMode(wantKnit) {
-      isKnitView = wantKnit;
+    // --- Alternar entre Mapa Mental, Documento Maquetado (Knit) y Tablero Kanban ---
+    let viewMode = 'map'; // 'map' | 'knit' | 'board'
+
+    function setViewerMode(nextMode) {
+      if (typeof nextMode === 'boolean') {
+        viewMode = nextMode ? 'knit' : 'map';
+      } else if (nextMode === 'map' || nextMode === 'knit' || nextMode === 'board') {
+        viewMode = nextMode;
+      }
+      isKnitView = (viewMode === 'knit');
+
       const knitEl = document.getElementById('knit-viewer');
+      const boardEl = document.getElementById('board-viewer');
       const btnMode = document.getElementById('btn-view-mode');
-      knitEl.classList.toggle('active', isKnitView);
-      mmView.classList.toggle('hidden', isKnitView);
-      btnMode.textContent = isKnitView ? '🗺️ Vista Mapa' : '📄 Vista Doc / Knit';
-      render(true, false);
+
+      mmView.classList.toggle('hidden', viewMode !== 'map');
+      knitEl.classList.toggle('active', viewMode === 'knit');
+      if (boardEl) boardEl.classList.toggle('active', viewMode === 'board');
+
+      if (viewMode === 'map') btnMode.textContent = '📄 Vista Doc / Knit';
+      else if (viewMode === 'knit') btnMode.textContent = '📋 Vista Tablero';
+      else btnMode.textContent = '🗺️ Vista Mapa';
+
+      if (viewMode === 'board') {
+        renderBoard();
+      } else {
+        render(true, false);
+      }
     }
 
     function toggleViewMode() {
-      setViewerMode(!isKnitView);
+      const order = ['map', 'knit', 'board'];
+      const next = order[(order.indexOf(viewMode) + 1) % order.length];
+      setViewerMode(next);
       syncMobileModeButtons();
     }
     document.getElementById('btn-view-mode').onclick = toggleViewMode;
+    // --- Motor de Vista Tablero / Kanban ---
+    const boardColumnsEl = document.getElementById('board-columns');
+    const boardSummaryEl = document.getElementById('board-summary');
+    const BOARD_DATE_RE = /@(\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2})(?:\s*-\s*(\d{2}:\d{2}))?)?(?:\.\.(\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?)?/g;
+
+    let boardFilter = 'all'; // 'all' | 'tasks' | 'pending'
+    let boardRenderRaf = null;
+    let draggedBoardCard = null;
+
+    function isBoardReadOnly() {
+      return typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE;
+    }
+
+    function replaceDocPreservingUndo(nextText) {
+      const scroll = cm.getScrollInfo();
+      const lastLine = cm.lastLine();
+      const lastCh = (cm.getLine(lastLine) || '').length;
+      cm.operation(() => {
+        cm.replaceRange(nextText, { line: 0, ch: 0 }, { line: lastLine, ch: lastCh }, '+board');
+      });
+      cm.scrollTo(scroll.left, scroll.top);
+    }
+
+    function formatCardInlineHtml(rawText) {
+      const dates = [];
+      const stripped = String(rawText || '').replace(BOARD_DATE_RE, (full, d1, t1, t2Same, d2, t2End) => {
+        let label = d1;
+        if (d2) label = `${d1}${t1 ? ' ' + t1 : ''} → ${d2}${t2End ? ' ' + t2End : ''}`;
+        else if (t1 && t2Same) label = `${d1} ${t1}–${t2Same}`;
+        else if (t1) label = `${d1} ${t1}`;
+        dates.push(label);
+        return '';
+      }).replace(/\s{2,}/g, ' ').trim();
+
+      let html = escapeHtml(stripped || rawText);
+      html = html
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<u>$1</u>');
+
+      return { html, dates };
+    }
+
+    function parseMarkdownBoard(text) {
+      const lines = String(text || '').split(/\r?\n/);
+      const total = lines.length;
+      let startRow = 0;
+
+      // Omitir frontmatter YAML inicial
+      if (total > 0 && lines[0].trim() === '---') {
+        for (let j = 1; j < total; j++) {
+          if (lines[j].trim() === '---') {
+            startRow = j + 1;
+            break;
+          }
+        }
+      }
+
+      // Localizar columnas (encabezados ## fuera de bloques de código)
+      const h2Starts = [];
+      let inFence = false;
+      let fenceMark = '';
+      for (let i = startRow; i < total; i++) {
+        const trimmed = lines[i].trim();
+        const fm = trimmed.match(/^(```|~~~)/);
+        if (fm) {
+          if (!inFence) { inFence = true; fenceMark = fm[1]; }
+          else if (fm[1] === fenceMark) { inFence = false; fenceMark = ''; }
+          continue;
+        }
+        if (inFence) continue;
+        const h2 = lines[i].match(/^##\s+(.+)$/);
+        if (h2) {
+          h2Starts.push({ line: i, title: h2[1].trim() });
+        }
+      }
+
+      const columns = [];
+      for (let cIdx = 0; cIdx < h2Starts.length; cIdx++) {
+        const colStart = h2Starts[cIdx].line;
+        const colEnd = (cIdx + 1 < h2Starts.length) ? h2Starts[cIdx + 1].line - 1 : total - 1;
+        const cards = [];
+        let lastContentLine = colStart;
+        let secFence = false;
+        let secFenceMark = '';
+
+        for (let row = colStart + 1; row <= colEnd; row++) {
+          const line = lines[row];
+          const trimmed = line.trim();
+          if (trimmed !== '') lastContentLine = row;
+
+          const fm = trimmed.match(/^(```|~~~)/);
+          if (fm) {
+            if (!secFence) { secFence = true; secFenceMark = fm[1]; }
+            else if (fm[1] === secFenceMark) { secFence = false; secFenceMark = ''; }
+            continue;
+          }
+          if (secFence) continue;
+
+          const listMatch = line.match(/^(\s*)(?:[-*+]|\d+\.)\s+(.*)$/);
+          if (!listMatch) continue;
+
+          const baseIndent = getIndentCols(line);
+          let cardEnd = row;
+          let cardFence = false;
+          let cardFenceMark = '';
+
+          for (let j = row + 1; j <= colEnd; j++) {
+            const jl = lines[j];
+            const jt = jl.trim();
+            const jfm = jt.match(/^(```|~~~)/);
+            if (jfm) {
+              if (!cardFence) { cardFence = true; cardFenceMark = jfm[1]; }
+              else if (jfm[1] === cardFenceMark) { cardFence = false; cardFenceMark = ''; }
+              cardEnd = j;
+              continue;
+            }
+            if (cardFence) {
+              cardEnd = j;
+              continue;
+            }
+            if (jt === '') continue;
+            if (/^#{1,6}\s+/.test(jl)) break;
+            if (getIndentCols(jl) <= baseIndent) break;
+            cardEnd = j;
+          }
+
+          const body = listMatch[2];
+          const taskMatch = body.match(/^\[([ xX])\]\s*(.*)$/);
+          const isTask = Boolean(taskMatch);
+          const done = Boolean(taskMatch && taskMatch[1].toLowerCase() === 'x');
+          const rawTitle = isTask ? taskMatch[2] : body;
+
+          const subLines = [];
+          for (let s = row + 1; s <= cardEnd; s++) {
+            const st = lines[s].trim().replace(/^(?:[-*+]|\d+\.)\s+/, '');
+            if (st) subLines.push(st);
+          }
+
+          cards.push({
+            colIndex: cIdx,
+            startLine: row,
+            endLine: cardEnd,
+            isTask,
+            done,
+            rawTitle,
+            subLines
+          });
+
+          lastContentLine = Math.max(lastContentLine, cardEnd);
+          row = cardEnd;
+        }
+
+        columns.push({
+          index: cIdx,
+          headerLine: colStart,
+          title: h2Starts[cIdx].title,
+          insertLine: lastContentLine + 1,
+          cards
+        });
+      }
+
+      return columns;
+    }
+
+    function moveCardBlock(fromStart, fromEnd, targetInsertLine) {
+      if (isBoardReadOnly()) return;
+      if (targetInsertLine >= fromStart && targetInsertLine <= fromEnd + 1) return;
+
+      const lines = cm.getValue().split(/\r?\n/);
+      const block = lines.slice(fromStart, fromEnd + 1);
+      lines.splice(fromStart, block.length);
+
+      let dest = targetInsertLine;
+      if (fromStart < dest) dest -= block.length;
+      dest = Math.max(0, Math.min(lines.length, dest));
+
+      lines.splice(dest, 0, ...block);
+      replaceDocPreservingUndo(lines.join('\n'));
+    }
+
+    function toggleBoardCardTask(lineNo, done) {
+      if (isBoardReadOnly()) return;
+      const oldLine = cm.getLine(lineNo);
+      if (oldLine === undefined) return;
+      const newLine = done
+        ? oldLine.replace(/\[\s\]/, '[x]')
+        : oldLine.replace(/\[[xX]\]/, '[ ]');
+      if (newLine === oldLine) return;
+      cm.replaceRange(newLine, { line: lineNo, ch: 0 }, { line: lineNo, ch: oldLine.length }, '+board');
+    }
+
+    function addCardToColumn(insertLine, text, asTask) {
+      if (isBoardReadOnly()) return;
+      const clean = text.trim();
+      if (!clean) return;
+      const lines = cm.getValue().split(/\r?\n/);
+      const dest = Math.max(0, Math.min(lines.length, insertLine));
+      lines.splice(dest, 0, `${asTask ? '- [ ] ' : '- '}${clean}`);
+      replaceDocPreservingUndo(lines.join('\n'));
+    }
+
+    function addBoardColumn(title) {
+      if (isBoardReadOnly()) return;
+      const clean = String(title || '').trim();
+      if (!clean) return;
+      const raw = cm.getValue();
+      const sep = raw.trim().length ? (raw.endsWith('\n\n') ? '' : (raw.endsWith('\n') ? '\n' : '\n\n')) : '';
+      replaceDocPreservingUndo(`${raw}${sep}## ${clean}\n`);
+    }
+
+    function insertKanbanTemplate() {
+      if (isBoardReadOnly()) return;
+      const raw = cm.getValue();
+      const sep = raw.trim().length ? '\n\n' : '';
+      const tpl = [
+        '## 📋 Pendiente',
+        '- [ ] Primera tarea',
+        '',
+        '## 🚀 En curso',
+        '- [ ] Tarea en progreso',
+        '',
+        '## ✅ Hecho',
+        '- [x] Ejemplo completado'
+      ].join('\n');
+      replaceDocPreservingUndo(`${raw}${sep}${tpl}\n`);
+      setViewerMode('board');
+      syncMobileModeButtons();
+    }
+
+    function jumpFromBoardToLine(lineNo) {
+      if (window.innerWidth <= 768) {
+        document.getElementById('nav-edit')?.click();
+      }
+      cm.focus();
+      cm.setCursor({ line: lineNo, ch: 0 });
+      cm.scrollIntoView({ line: lineNo, ch: 0 }, 90);
+    }
+
+    function renderBoard() {
+      if (!boardColumnsEl) return;
+      const readOnly = isBoardReadOnly();
+      const columns = parseMarkdownBoard(cm.getValue());
+
+      const totalCards = columns.reduce((acc, c) => acc + c.cards.length, 0);
+      const totalTasks = columns.reduce((acc, c) => acc + c.cards.filter(x => x.isTask).length, 0);
+      const doneTasks = columns.reduce((acc, c) => acc + c.cards.filter(x => x.isTask && x.done).length, 0);
+      if (boardSummaryEl) {
+        boardSummaryEl.textContent = totalTasks
+          ? `${columns.length} col · ${doneTasks}/${totalTasks} tareas`
+          : `${columns.length} col · ${totalCards} tarjetas`;
+      }
+
+      if (!columns.length) {
+        boardColumnsEl.innerHTML = `
+          <div class="board-empty">
+            <div><strong>Esta nota no tiene columnas todavía</strong></div>
+            <div>Cada encabezado <code>##</code> crea una columna y cada viñeta o tarea (<code>- [ ]</code>) crea una tarjeta arrastrable.</div>
+            ${readOnly ? '' : '<button type="button" id="btn-board-init-tpl" class="primary">Crear columnas Pendiente / En curso / Hecho</button>'}
+          </div>
+        `;
+        const initBtn = document.getElementById('btn-board-init-tpl');
+        if (initBtn) initBtn.onclick = insertKanbanTemplate;
+        return;
+      }
+
+      boardColumnsEl.innerHTML = '';
+
+      columns.forEach((col, colIdx) => {
+        const visibleCards = col.cards.filter(card => {
+          if (boardFilter === 'tasks') return card.isTask;
+          if (boardFilter === 'pending') return card.isTask && !card.done;
+          return true;
+        });
+
+        const colEl = document.createElement('section');
+        colEl.className = 'board-col';
+
+        const colTasks = col.cards.filter(x => x.isTask).length;
+        const colDone = col.cards.filter(x => x.isTask && x.done).length;
+        const countLabel = colTasks ? `${colDone}/${colTasks}` : `${visibleCards.length}`;
+
+        const head = document.createElement('div');
+        head.className = 'board-col-head';
+        head.innerHTML = `
+          <h4 class="board-col-title" title="Ir al encabezado en el editor">${escapeHtml(col.title)}</h4>
+          <span class="board-col-count">${countLabel}</span>
+        `;
+        head.querySelector('.board-col-title').onclick = () => jumpFromBoardToLine(col.headerLine);
+        colEl.appendChild(head);
+
+        const listEl = document.createElement('div');
+        listEl.className = 'board-cards';
+
+        if (!readOnly) {
+          listEl.addEventListener('dragover', (e) => {
+            if (!draggedBoardCard) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            colEl.classList.add('drag-over');
+          });
+          listEl.addEventListener('dragleave', (e) => {
+            if (!colEl.contains(e.relatedTarget)) colEl.classList.remove('drag-over');
+          });
+          listEl.addEventListener('drop', (e) => {
+            e.preventDefault();
+            colEl.classList.remove('drag-over');
+            if (!draggedBoardCard) return;
+            const { startLine, endLine } = draggedBoardCard;
+            draggedBoardCard = null;
+            moveCardBlock(startLine, endLine, col.insertLine);
+          });
+        }
+
+        visibleCards.forEach((card) => {
+          const cardEl = document.createElement('article');
+          cardEl.className = `board-card${card.done ? ' done' : ''}`;
+          cardEl.draggable = !readOnly;
+
+          const { html: titleHtml, dates } = formatCardInlineHtml(card.rawTitle);
+          const subsPreview = card.subLines.slice(0, 3);
+          const subsMore = card.subLines.length - subsPreview.length;
+
+          const top = document.createElement('div');
+          top.className = 'board-card-top';
+          if (card.isTask) {
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = card.done;
+            cb.disabled = readOnly;
+            cb.onchange = () => toggleBoardCardTask(card.startLine, cb.checked);
+            top.appendChild(cb);
+          }
+          const txt = document.createElement('div');
+          txt.className = 'board-card-text';
+          txt.innerHTML = titleHtml;
+          top.appendChild(txt);
+          cardEl.appendChild(top);
+
+          if (subsPreview.length) {
+            const ul = document.createElement('ul');
+            ul.className = 'board-card-subs';
+            subsPreview.forEach(s => {
+              const li = document.createElement('li');
+              li.textContent = s;
+              ul.appendChild(li);
+            });
+            if (subsMore > 0) {
+              const li = document.createElement('li');
+              li.textContent = `+${subsMore} línea(s) más...`;
+              ul.appendChild(li);
+            }
+            cardEl.appendChild(ul);
+          }
+
+          const foot = document.createElement('div');
+          foot.className = 'board-card-foot';
+
+          const badges = document.createElement('div');
+          badges.className = 'board-card-badges';
+          dates.forEach(d => {
+            const sp = document.createElement('span');
+            sp.className = 'board-date-pill';
+            sp.textContent = `📅 ${d}`;
+            badges.appendChild(sp);
+          });
+          foot.appendChild(badges);
+
+          const btns = document.createElement('div');
+          btns.className = 'board-card-btns';
+          if (!readOnly && colIdx > 0) {
+            const bPrev = document.createElement('button');
+            bPrev.type = 'button';
+            bPrev.className = 'board-mini-btn';
+            bPrev.title = `Mover a "${columns[colIdx - 1].title}"`;
+            bPrev.textContent = '←';
+            bPrev.onclick = (e) => {
+              e.stopPropagation();
+              moveCardBlock(card.startLine, card.endLine, columns[colIdx - 1].insertLine);
+            };
+            btns.appendChild(bPrev);
+          }
+          if (!readOnly && colIdx < columns.length - 1) {
+            const bNext = document.createElement('button');
+            bNext.type = 'button';
+            bNext.className = 'board-mini-btn';
+            bNext.title = `Mover a "${columns[colIdx + 1].title}"`;
+            bNext.textContent = '→';
+            bNext.onclick = (e) => {
+              e.stopPropagation();
+              moveCardBlock(card.startLine, card.endLine, columns[colIdx + 1].insertLine);
+            };
+            btns.appendChild(bNext);
+          }
+          const bJump = document.createElement('button');
+          bJump.type = 'button';
+          bJump.className = 'board-mini-btn';
+          bJump.title = `Ir a la línea ${card.startLine + 1}`;
+          bJump.textContent = '↗';
+          bJump.onclick = (e) => {
+            e.stopPropagation();
+            jumpFromBoardToLine(card.startLine);
+          };
+          btns.appendChild(bJump);
+
+          foot.appendChild(btns);
+          cardEl.appendChild(foot);
+
+          if (!readOnly) {
+            cardEl.addEventListener('dragstart', (e) => {
+              draggedBoardCard = { startLine: card.startLine, endLine: card.endLine };
+              cardEl.classList.add('dragging');
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(card.startLine));
+            });
+            cardEl.addEventListener('dragend', () => {
+              draggedBoardCard = null;
+              cardEl.classList.remove('dragging');
+              boardColumnsEl.querySelectorAll('.drag-over,.drop-before,.drop-after').forEach(el => {
+                el.classList.remove('drag-over', 'drop-before', 'drop-after');
+              });
+            });
+            cardEl.addEventListener('dragover', (e) => {
+              if (!draggedBoardCard || draggedBoardCard.startLine === card.startLine) return;
+              e.preventDefault();
+              e.stopPropagation();
+              const rect = cardEl.getBoundingClientRect();
+              const before = e.clientY < rect.top + rect.height / 2;
+              cardEl.classList.toggle('drop-before', before);
+              cardEl.classList.toggle('drop-after', !before);
+            });
+            cardEl.addEventListener('dragleave', () => {
+              cardEl.classList.remove('drop-before', 'drop-after');
+            });
+            cardEl.addEventListener('drop', (e) => {
+              if (!draggedBoardCard) return;
+              e.preventDefault();
+              e.stopPropagation();
+              const rect = cardEl.getBoundingClientRect();
+              const before = e.clientY < rect.top + rect.height / 2;
+              const targetLine = before ? card.startLine : card.endLine + 1;
+              const { startLine, endLine } = draggedBoardCard;
+              draggedBoardCard = null;
+              cardEl.classList.remove('drop-before', 'drop-after');
+              colEl.classList.remove('drag-over');
+              moveCardBlock(startLine, endLine, targetLine);
+            });
+          }
+
+          listEl.appendChild(cardEl);
+        });
+
+        colEl.appendChild(listEl);
+
+        if (!readOnly) {
+          const colFoot = document.createElement('div');
+          colFoot.className = 'board-col-foot';
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'board-add-card-btn';
+          addBtn.textContent = '+ Añadir tarjeta';
+          addBtn.onclick = () => {
+            colFoot.innerHTML = `
+              <form class="board-quick-form">
+                <input type="text" placeholder="Texto de la tarjeta (admite @fecha)..." required />
+                <div class="board-quick-row">
+                  <label><input type="checkbox" checked /> Tarea</label>
+                  <div>
+                    <button type="button" class="board-cancel">Cancelar</button>
+                    <button type="submit" class="primary">Añadir</button>
+                  </div>
+                </div>
+              </form>
+            `;
+            const form = colFoot.querySelector('form');
+            const input = form.querySelector('input[type="text"]');
+            const chk = form.querySelector('input[type="checkbox"]');
+            input.focus();
+            form.querySelector('.board-cancel').onclick = () => renderBoard();
+            form.onsubmit = (e) => {
+              e.preventDefault();
+              addCardToColumn(col.insertLine, input.value, chk.checked);
+            };
+          };
+          colFoot.appendChild(addBtn);
+          colEl.appendChild(colFoot);
+        }
+
+        boardColumnsEl.appendChild(colEl);
+      });
+    }
+
+    function scheduleBoardRender() {
+      if (viewMode !== 'board') return;
+      if (boardRenderRaf) cancelAnimationFrame(boardRenderRaf);
+      boardRenderRaf = requestAnimationFrame(() => {
+        boardRenderRaf = null;
+        renderBoard();
+      });
+    }
+
+    document.querySelectorAll('.board-filter-btn').forEach(btn => {
+      btn.onclick = () => {
+        boardFilter = btn.dataset.filter;
+        document.querySelectorAll('.board-filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+        renderBoard();
+      };
+    });
+
+    document.getElementById('btn-board-add-col').onclick = () => {
+      if (isBoardReadOnly()) return;
+      const name = prompt('Nombre de la nueva columna (##):');
+      if (name && name.trim()) addBoardColumn(name.trim());
+    };
+
+    cm.on('changes', scheduleBoardRender);
+
     document.getElementById('nav-view').onclick = () => {
       if (window.innerWidth <= 768) {
         setMobileMode(isKnitView ? 'map' : 'knit');
@@ -2307,6 +3281,7 @@
       contentCache = content;
       cm.setValue(content);
       cm.clearHistory();
+      restoreFoldStateForFile(filename);
       isLoadingFile = false;
       setStatus('Guardado', 'saved');
       render(true, false);
@@ -2784,6 +3759,8 @@
       { name: '⊡ Encajar Mapa en Pantalla', action: () => mmView.mm?.fit() },
       { name: '⊞ Desplegar todo el mapa', action: () => document.getElementById('btn-expand-all').click() },
       { name: '⊟ Plegar todo el mapa', action: () => document.getElementById('btn-fold-all').click() },
+      { name: '📋 Cambiar a Vista Tablero / Kanban', action: () => { setViewerMode('board'); syncMobileModeButtons(); } },
+      { name: '🧱 Insertar columnas Kanban (Pendiente / En curso / Hecho)', action: () => insertKanbanTemplate() },
       { name: '↔️ Layout: Two-sided (Bilateral)', action: () => { document.getElementById('mm-layout').value = 'two-sided'; state.layout = 'two-sided'; render(true, true); } },
       { name: '🏛️ Layout: Org-chart (Jerárquico)', action: () => { document.getElementById('mm-layout').value = 'org-chart'; state.layout = 'org-chart'; render(true, true); } },
       { name: '🃏 Tema: Cards', action: () => { document.getElementById('mm-theme').value = 'cards'; state.theme = 'cards'; render(true, true); } },
