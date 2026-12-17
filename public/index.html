@@ -1206,6 +1206,223 @@
         scroll-snap-align: start;
       }
     }
+    
+    /* --- Modal de Búsqueda Global --- */
+    #global-search-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 8vh 12px 16px;
+      box-sizing: border-box;
+    }
+    #global-search-backdrop.hidden { display: none !important; }
+
+    #global-search-modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 78vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-primary);
+      color: var(--text-normal);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .gs-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 12px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+    }
+    .gs-icon { font-size: 16px; flex-shrink: 0; }
+    #gs-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text-normal);
+      font-size: 14px;
+      padding: 4px 2px;
+    }
+    .gs-opt-btn, .gs-close-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-primary);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .gs-opt-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .gs-close-btn:hover, .gs-opt-btn:hover {
+      border-color: var(--accent);
+      color: var(--text-normal);
+    }
+
+    #gs-status {
+      padding: 6px 12px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+    }
+    #gs-results {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 0;
+    }
+    .gs-file-group {
+      padding: 6px 12px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .gs-file-group:first-child { border-top: none; }
+    .gs-file-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--bg-primary);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .gs-hit {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 7px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1.45;
+      border-bottom: 1px solid rgba(128, 128, 128, 0.1);
+    }
+    .gs-hit:hover, .gs-hit.active {
+      background: var(--accent-soft);
+    }
+    .gs-line-no {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      min-width: 34px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .gs-snippet {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+    }
+    .gs-mark {
+      background: rgba(250, 204, 21, 0.42);
+      color: inherit;
+      padding: 0 2px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+    body.theme-light .gs-mark {
+      background: rgba(253, 224, 71, 0.72);
+    }
+    .gs-empty {
+      padding: 22px 14px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 768px) {
+      #global-search-backdrop { padding: 10px 8px; }
+      #global-search-modal { max-height: 86dvh; }
+    }
+
+    /* --- Botón flotante de volcado entre archivos (>>) --- */
+    #btn-transfer-pending {
+      position: fixed;
+      right: 18px;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 135;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    #btn-transfer-pending:hover { transform: translateY(-1px); }
+    #btn-transfer-pending.hidden { display: none !important; }
+
+    #transfer-toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(62px, calc(env(safe-area-inset-bottom) + 46px));
+      transform: translateX(-50%) translateY(12px);
+      z-index: 145;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid #2ea44f;
+      background: rgba(15, 23, 42, 0.94);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      max-width: calc(100vw - 24px);
+    }
+    #transfer-toast.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    #transfer-toast button {
+      border: none;
+      border-radius: 999px;
+      padding: 3px 9px;
+      background: #2ea44f;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    
+
 
     /* ====================================================================
        MEDIA QUERY MÓVIL (< 768px)
@@ -1673,6 +1890,22 @@
     <div class="pres-sep"></div>
     <button type="button" id="pres-exit" title="Salir (Esc)">✕</button>
   </div>
+
+  <!-- Modal de Búsqueda Global en todos los documentos -->
+  <div id="global-search-backdrop" class="hidden" role="dialog" aria-modal="true" aria-label="Búsqueda global en notas">
+    <div id="global-search-modal">
+      <div class="gs-header">
+        <span class="gs-icon">🌐</span>
+        <input type="text" id="gs-input" placeholder="Buscar en todas las notas (mín. 2 caracteres)..." autocomplete="off" />
+        <button type="button" id="gs-opt-case" class="gs-opt-btn" title="Distinguir mayúsculas y tildes">Aa</button>
+        <button type="button" id="gs-opt-whole" class="gs-opt-btn" title="Solo palabras completas">ab</button>
+        <button type="button" id="gs-close" class="gs-close-btn" title="Cerrar (Esc)">✕</button>
+      </div>
+      <div id="gs-status">Escribe al menos 2 caracteres para buscar en todas tus notas.</div>
+      <div id="gs-results"></div>
+    </div>
+  </div>
+
 
   <!-- CodeMirror Local -->
   <script src="/assets/codemirror.js"></script>
@@ -4855,10 +5088,12 @@
 
       // Editor
       { group: 'Editor', name: '🔍 Buscar y Reemplazar en la nota', action: () => openFindBar(false) },
+      { group: 'Editor', name: '🌐 Buscar en todos los documentos (Ctrl+Shift+F)', action: () => openGlobalSearch() },
       { group: 'Editor', name: '📐 Plegar / Desplegar sección actual (Alt+Q)', action: () => toggleFoldAtLine(cm.getCursor().line) },
       { group: 'Editor', name: '📦 Plegar bloques principales ## (Shift+Alt+Q)', action: () => foldAllLevel2Headings() },
       { group: 'Editor', name: '📂 Desplegar todo el documento', action: () => unfoldAllSections() },
       { group: 'Editor', name: '🧱 Insertar plantilla Kanban (Pendiente / En curso / Hecho)', action: () => insertKanbanTemplate() },
+      { group: 'Editor', name: '📤 Volcar acciones pendientes a otro archivo (>>destino)', action: () => executePendingTransfers() },
 
       // Archivo y Tema
       { group: 'Archivo', name: '➕ Crear nueva nota', action: () => document.getElementById('btn-new-file').click() },
@@ -4916,6 +5151,514 @@
       });
     }
     cmdInput.oninput = () => renderCommandList(cmdInput.value);
+
+    // --- Búsqueda Global en todos los documentos Markdown ---
+    const gsBackdrop = document.getElementById('global-search-backdrop');
+    const gsInput = document.getElementById('gs-input');
+    const gsStatus = document.getElementById('gs-status');
+    const gsResults = document.getElementById('gs-results');
+    const gsBtnCase = document.getElementById('gs-opt-case');
+    const gsBtnWhole = document.getElementById('gs-opt-whole');
+    const gsBtnClose = document.getElementById('gs-close');
+
+    let gsCaseSensitive = false;
+    let gsWholeWord = false;
+    let gsDebounceTimer = null;
+    let gsAbortCtrl = null;
+    let gsFlatHits = [];
+    let gsActiveIdx = -1;
+
+    function renderGsSnippetHtml(snippet, ranges) {
+      if (!Array.isArray(ranges) || !ranges.length) return escapeHtml(snippet);
+      let html = '';
+      let cursor = 0;
+      for (const [start, end] of ranges) {
+        if (start > cursor) html += escapeHtml(snippet.slice(cursor, start));
+        html += `<mark class="gs-mark">${escapeHtml(snippet.slice(start, end))}</mark>`;
+        cursor = end;
+      }
+      if (cursor < snippet.length) html += escapeHtml(snippet.slice(cursor));
+      return html;
+    }
+
+    function setGsActiveIndex(nextIdx) {
+      const items = gsResults.querySelectorAll('.gs-hit');
+      if (!items.length) {
+        gsActiveIdx = -1;
+        return;
+      }
+      gsActiveIdx = ((nextIdx % items.length) + items.length) % items.length;
+      items.forEach((el, i) => {
+        const isAct = i === gsActiveIdx;
+        el.classList.toggle('active', isAct);
+        if (isAct) el.scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    async function openGlobalSearchMatch(filePath, lineNo) {
+      closeGlobalSearch();
+      closeMobileDrawers();
+      if (currentFile !== filePath) {
+        expandAncestors(filePath);
+        await loadDocument(filePath, true);
+        renderSidebar();
+        setTimeout(() => {
+          jumpToSourceLine(lineNo, { focus: true, openEditor: true });
+        }, 80);
+      } else {
+        jumpToSourceLine(lineNo, { focus: true, openEditor: true });
+      }
+    }
+
+    async function runGlobalSearch() {
+      const q = gsInput.value.trim();
+      if (gsAbortCtrl) {
+        gsAbortCtrl.abort();
+        gsAbortCtrl = null;
+      }
+
+      if (q.length < 2) {
+        gsFlatHits = [];
+        gsActiveIdx = -1;
+        gsStatus.textContent = 'Escribe al menos 2 caracteres para buscar en todas tus notas.';
+        gsResults.innerHTML = '';
+        return;
+      }
+
+      gsStatus.textContent = 'Buscando...';
+      gsAbortCtrl = new AbortController();
+
+      try {
+        const params = new URLSearchParams({
+          q,
+          case: gsCaseSensitive ? '1' : '0',
+          whole: gsWholeWord ? '1' : '0'
+        });
+        const res = await fetch(`/api/search?${params.toString()}`, { signal: gsAbortCtrl.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        gsFlatHits = [];
+        gsActiveIdx = -1;
+
+        if (!data.results || !data.results.length) {
+          gsStatus.textContent = `Sin coincidencias para "${data.query}".`;
+          gsResults.innerHTML = '<div class="gs-empty">No se encontró texto coincidente en ninguna nota.</div>';
+          return;
+        }
+
+        const truncLabel = data.truncated ? ' (mostrando primeras 200)' : '';
+        gsStatus.textContent = `${data.totalMatches} coincidencia(s) en ${data.totalFiles} nota(s)${truncLabel} · ↑/↓ y Enter para saltar`;
+
+        let html = '';
+        data.results.forEach(group => {
+          const safeFile = escapeHtml(group.file);
+          html += `<div class="gs-file-group"><span>📄 ${safeFile}</span><span class="gs-file-badge">${group.matches.length}</span></div>`;
+          group.matches.forEach(m => {
+            const flatIdx = gsFlatHits.length;
+            gsFlatHits.push({ file: group.file, line: m.line });
+            html += `<div class="gs-hit" data-hit-idx="${flatIdx}"><span class="gs-line-no">L${m.line + 1}</span><span class="gs-snippet">${renderGsSnippetHtml(m.snippet, m.ranges)}</span></div>`;
+          });
+        });
+
+        gsResults.innerHTML = html;
+        gsResults.querySelectorAll('.gs-hit').forEach(el => {
+          el.onclick = () => {
+            const hit = gsFlatHits[Number(el.dataset.hitIdx)];
+            if (hit) openGlobalSearchMatch(hit.file, hit.line);
+          };
+        });
+        setGsActiveIndex(0);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        gsStatus.textContent = 'Error al ejecutar la búsqueda global.';
+      }
+    }
+
+    function scheduleGlobalSearch() {
+      if (gsDebounceTimer) clearTimeout(gsDebounceTimer);
+      gsDebounceTimer = setTimeout(runGlobalSearch, 180);
+    }
+
+    function openGlobalSearch(initialQuery = '') {
+      if (typeof closeCommandPalette === 'function') closeCommandPalette();
+      gsBackdrop.classList.remove('hidden');
+
+      let seed = initialQuery;
+      if (!seed) {
+        const sel = (cm.getSelection() || '').trim();
+        if (sel && !sel.includes('\n') && sel.length <= 60) seed = sel;
+      }
+      if (seed) gsInput.value = seed;
+
+      setTimeout(() => {
+        gsInput.focus();
+        gsInput.select();
+        if (gsInput.value.trim().length >= 2) runGlobalSearch();
+      }, 30);
+    }
+
+    function closeGlobalSearch() {
+      gsBackdrop.classList.add('hidden');
+      if (gsAbortCtrl) {
+        gsAbortCtrl.abort();
+        gsAbortCtrl = null;
+      }
+    }
+
+    gsBackdrop.onclick = (e) => { if (e.target === gsBackdrop) closeGlobalSearch(); };
+    gsBtnClose.onclick = closeGlobalSearch;
+    gsInput.oninput = scheduleGlobalSearch;
+
+    gsBtnCase.onclick = () => {
+      gsCaseSensitive = !gsCaseSensitive;
+      gsBtnCase.classList.toggle('active', gsCaseSensitive);
+      runGlobalSearch();
+      gsInput.focus();
+    };
+    gsBtnWhole.onclick = () => {
+      gsWholeWord = !gsWholeWord;
+      gsBtnWhole.classList.toggle('active', gsWholeWord);
+      runGlobalSearch();
+      gsInput.focus();
+    };
+
+    gsInput.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setGsActiveIndex(gsActiveIdx + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setGsActiveIndex(gsActiveIdx - 1);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const hit = gsFlatHits[gsActiveIdx];
+        if (hit) openGlobalSearchMatch(hit.file, hit.line);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeGlobalSearch();
+      }
+    });
+
+    // Atajo global Ctrl+Shift+F (o Cmd+Shift+F)
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        openGlobalSearch();
+      } else if (e.key === 'Escape' && !gsBackdrop.classList.contains('hidden')) {
+        e.preventDefault();
+        closeGlobalSearch();
+      }
+    });
+
+    // Añadir acceso rápido "🌐 Todas" dentro de la barra de búsqueda local (#find-bar)
+    const localFindBar = document.getElementById('find-bar');
+    if (localFindBar && !document.getElementById('btn-find-global')) {
+      const btnGlobal = document.createElement('button');
+      btnGlobal.type = 'button';
+      btnGlobal.id = 'btn-find-global';
+      btnGlobal.title = 'Buscar en todas las notas (Ctrl+Shift+F)';
+      btnGlobal.textContent = '🌐 Todas';
+      btnGlobal.onclick = () => {
+        const localInput = localFindBar.querySelector('input[type="text"]');
+        openGlobalSearch(localInput ? localInput.value.trim() : '');
+      };
+      localFindBar.appendChild(btnGlobal);
+    }
+    
+    // --- Volcado automático de acciones entre archivos (>>archivo#Columna / >>+archivo#Columna) ---
+    const TRANSFER_DIRECTIVE_RE = /^(.*\S)\s+>>(\+?)\s*([^\s#:][^#\n:]*?)(?:\s*[#:]\s*([^\n]+?))?\s*$/;
+
+    let transferBtnEl = null;
+    let transferToastEl = null;
+    let transferToastTimer = null;
+    let transferScanTimer = null;
+    let isTransferring = false;
+
+    function getLineIndentCols(line) {
+      const m = String(line || '').match(/^[\t ]*/);
+      return m ? m[0].replace(/\t/g, '  ').length : 0;
+    }
+
+    function parseTransferDirectiveOnLine(line) {
+      const segments = splitInlineProtected(String(line || ''));
+      if (!segments.length) return null;
+      const lastSeg = segments[segments.length - 1];
+      if (lastSeg.protected) return null;
+
+      // Reconstruir el prefijo protegido para exigir que >> no esté al inicio de línea (evita citas >>)
+      const beforeLast = segments.slice(0, -1).map(s => s.text).join('');
+      const fullEndMatch = (beforeLast + lastSeg.text).match(TRANSFER_DIRECTIVE_RE);
+      if (!fullEndMatch) return null;
+
+      // Comprobar que el ">>" pertenece al tramo no protegido (fuera de `código` o $math$)
+      const directivePos = (beforeLast + lastSeg.text).lastIndexOf('>>');
+      if (directivePos < beforeLast.length) return null;
+
+      const cleanFirstLine = fullEndMatch[1].replace(/\s+$/, '');
+      const mode = fullEndMatch[2] === '+' ? 'copy' : 'move';
+      const targetFile = fullEndMatch[3].trim();
+      const column = (fullEndMatch[4] || '').trim();
+
+      if (!targetFile || /^https?:\/\//i.test(targetFile)) return null;
+      return { cleanFirstLine, mode, targetFile, column };
+    }
+
+    function dedentBlockLines(blockLines) {
+      if (!blockLines.length) return [];
+      const baseCols = getLineIndentCols(blockLines[0]);
+      if (baseCols === 0) return blockLines;
+
+      return blockLines.map(line => {
+        if (!line.trim()) return '';
+        let removed = 0;
+        let idx = 0;
+        while (idx < line.length && removed < baseCols) {
+          if (line[idx] === '\t') { removed += 2; idx++; }
+          else if (line[idx] === ' ') { removed += 1; idx++; }
+          else break;
+        }
+        return line.slice(idx);
+      });
+    }
+
+    function collectTransferBlocks(text) {
+      const lines = String(text || '').split(/\r?\n/);
+      const total = lines.length;
+      let startRow = 0;
+
+      if (total > 0 && lines[0].trim() === '---') {
+        for (let j = 1; j < total; j++) {
+          if (lines[j].trim() === '---') {
+            startRow = j + 1;
+            break;
+          }
+        }
+      }
+
+      const items = [];
+      let inFence = false;
+      let fenceMark = '';
+
+      for (let row = startRow; row < total; row++) {
+        const line = lines[row];
+        const trimmed = line.trim();
+
+        const fm = trimmed.match(/^(```|~~~)/);
+        if (fm) {
+          if (!inFence) { inFence = true; fenceMark = fm[1]; }
+          else if (fm[1] === fenceMark) { inFence = false; fenceMark = ''; }
+          continue;
+        }
+        if (inFence) continue;
+
+        const parsed = parseTransferDirectiveOnLine(line);
+        if (!parsed) continue;
+
+        // Si es elemento de lista, arrastrar también sus subviñetas sangradas
+        const isListItem = /^[\t ]*(?:[-*+]|\d+\.)\s+/.test(parsed.cleanFirstLine);
+        const baseIndent = getLineIndentCols(line);
+        let endRow = row;
+
+        if (isListItem) {
+          let subFence = false;
+          let subMark = '';
+          for (let j = row + 1; j < total; j++) {
+            const jl = lines[j];
+            const jt = jl.trim();
+            const sfm = jt.match(/^(```|~~~)/);
+            if (sfm) {
+              if (!subFence) { subFence = true; subMark = sfm[1]; }
+              else if (sfm[1] === subMark) { subFence = false; subMark = ''; }
+              endRow = j;
+              continue;
+            }
+            if (subFence) { endRow = j; continue; }
+            if (jt === '') continue;
+            if (/^#{1,6}\s+/.test(jl)) break;
+            if (getLineIndentCols(jl) <= baseIndent) break;
+            endRow = j;
+          }
+        }
+
+        const rawBlock = [parsed.cleanFirstLine, ...lines.slice(row + 1, endRow + 1)];
+        items.push({
+          id: `${row}`,
+          startLine: row,
+          endLine: endRow,
+          mode: parsed.mode,
+          targetFile: parsed.targetFile,
+          column: parsed.column,
+          cleanFirstLine: parsed.cleanFirstLine,
+          lines: dedentBlockLines(rawBlock)
+        });
+
+        row = endRow;
+      }
+
+      return items;
+    }
+
+    function showTransferToast(message, targetFile = null) {
+      if (!transferToastEl) {
+        transferToastEl = document.createElement('div');
+        transferToastEl.id = 'transfer-toast';
+        document.body.appendChild(transferToastEl);
+      }
+
+      transferToastEl.innerHTML = '';
+      const span = document.createElement('span');
+      span.textContent = message;
+      transferToastEl.appendChild(span);
+
+      if (targetFile) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'Abrir ↗';
+        btn.onclick = async () => {
+          transferToastEl.classList.remove('visible');
+          expandAncestors(targetFile);
+          await loadDocument(targetFile, true);
+          renderSidebar();
+        };
+        transferToastEl.appendChild(btn);
+      }
+
+      transferToastEl.classList.add('visible');
+      if (transferToastTimer) clearTimeout(transferToastTimer);
+      transferToastTimer = setTimeout(() => transferToastEl.classList.remove('visible'), 4500);
+    }
+
+    function updateTransferButton() {
+      if (!transferBtnEl) {
+        transferBtnEl = document.createElement('button');
+        transferBtnEl.type = 'button';
+        transferBtnEl.id = 'btn-transfer-pending';
+        transferBtnEl.className = 'hidden';
+        transferBtnEl.title = 'Volcar acciones con >>destino a sus archivos (Alt+Enter)';
+        transferBtnEl.onclick = () => executePendingTransfers();
+        document.body.appendChild(transferBtnEl);
+      }
+
+      const readOnly = typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE;
+      const presenting = typeof isPresenting !== 'undefined' && isPresenting;
+      if (readOnly || presenting) {
+        transferBtnEl.classList.add('hidden');
+        return;
+      }
+
+      const pending = collectTransferBlocks(cm.getValue());
+      if (!pending.length) {
+        transferBtnEl.classList.add('hidden');
+        return;
+      }
+
+      transferBtnEl.textContent = pending.length === 1
+        ? `📤 Volcar a ${pending[0].targetFile}`
+        : `📤 Volcar (${pending.length})`;
+      transferBtnEl.classList.remove('hidden');
+    }
+
+    function scheduleTransferScan() {
+      if (transferScanTimer) clearTimeout(transferScanTimer);
+      transferScanTimer = setTimeout(updateTransferButton, 180);
+    }
+
+    async function executePendingTransfers(onlyLineNo = null) {
+      if (isTransferring) return;
+      if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) return;
+
+      const allPending = collectTransferBlocks(cm.getValue());
+      const toSend = onlyLineNo === null
+        ? allPending
+        : allPending.filter(it => onlyLineNo >= it.startLine && onlyLineNo <= it.endLine);
+
+      if (!toSend.length) {
+        if (onlyLineNo === null) showTransferToast('No hay líneas con >>archivo pendientes en esta nota.');
+        return;
+      }
+
+      isTransferring = true;
+      if (transferBtnEl) transferBtnEl.disabled = true;
+
+      try {
+        const res = await fetch('/api/transfer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sourceFile: currentFile,
+            items: toSend.map(it => ({
+              id: it.id,
+              targetFile: it.targetFile,
+              column: it.column,
+              lines: it.lines
+            }))
+          })
+        });
+
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const okMap = new Map((data.results || []).filter(r => r.ok).map(r => [r.id, r]));
+        const failed = (data.results || []).filter(r => !r.ok);
+
+        if (okMap.size > 0) {
+          const lines = cm.getValue().split(/\r?\n/);
+          // Aplicar de abajo hacia arriba para no desplazar índices de línea
+          const succeededItems = toSend
+            .filter(it => okMap.has(it.id))
+            .sort((a, b) => b.startLine - a.startLine);
+
+          for (const it of succeededItems) {
+            const info = okMap.get(it.id);
+            if (it.mode === 'copy') {
+              const label = info.targetFile.replace(/\.md$/i, '');
+              lines[it.startLine] = `${it.cleanFirstLine} *(→ [${label}](?file=${encodeURIComponent(info.targetFile)}))*`;
+            } else {
+              lines.splice(it.startLine, it.endLine - it.startLine + 1);
+            }
+          }
+
+          replaceDocPreservingUndo(lines.join('\n'));
+          await refreshSidebarMetadata();
+
+          const uniqueTargets = [...new Set([...okMap.values()].map(r => r.targetFile))];
+          const singleTarget = uniqueTargets.length === 1 ? uniqueTargets[0] : null;
+          const colInfo = okMap.size === 1 && [...okMap.values()][0].column
+            ? ` → ${[...okMap.values()][0].column}`
+            : '';
+          showTransferToast(
+            okMap.size === 1
+              ? `📤 Volcado en ${singleTarget}${colInfo}`
+              : `📤 ${okMap.size} acciones volcadas (${uniqueTargets.length} archivo/s)`,
+            singleTarget
+          );
+        }
+
+        if (failed.length && !okMap.size) {
+          showTransferToast(`⚠️ No se pudo volcar: ${failed[0].error || 'error desconocido'}`);
+        }
+      } catch {
+        showTransferToast('⚠️ Error de conexión al volcar acciones.');
+      } finally {
+        isTransferring = false;
+        if (transferBtnEl) transferBtnEl.disabled = false;
+        updateTransferButton();
+      }
+    }
+
+    cm.on('changes', scheduleTransferScan);
+    cm.on('keydown', (instance, e) => {
+      if (e.altKey && e.key === 'Enter') {
+        const lineNo = instance.getCursor().line;
+        const pending = collectTransferBlocks(instance.getValue());
+        const onCurrent = pending.some(it => lineNo >= it.startLine && lineNo <= it.endLine);
+        if (onCurrent || pending.length) {
+          e.preventDefault();
+          executePendingTransfers(onCurrent ? lineNo : null);
+        }
+      }
+    });
+    setTimeout(updateTransferButton, 300);
 
 
     // --- Gestos Táctiles Móviles (Swipe Lateral y Pull-Down) ---

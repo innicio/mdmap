@@ -376,6 +376,318 @@ app.get('/api/files', auth.requireAuth, (req, res) => {
   res.json(files);
 });
 
+function foldSpanishAccents(str) {
+  return String(str).replace(/[ÁÀÄÂáàäâÉÈËÊéèëêÍÌÏÎíìïîÓÒÖÔóòöôÚÙÜÛúùüû]/g, ch => ({
+    Á: 'A', À: 'A', Ä: 'A', Â: 'A', á: 'a', à: 'a', ä: 'a', â: 'a',
+    É: 'E', È: 'E', Ë: 'E', Ê: 'E', é: 'e', è: 'e', ë: 'e', ê: 'e',
+    Í: 'I', Ì: 'I', Ï: 'I', Î: 'I', í: 'i', ì: 'i', ï: 'i', î: 'i',
+    Ó: 'O', Ò: 'O', Ö: 'O', Ô: 'O', ó: 'o', ò: 'o', ö: 'o', ô: 'o',
+    Ú: 'U', Ù: 'U', Ü: 'U', Û: 'U', ú: 'u', ù: 'u', ü: 'u', û: 'u'
+  }[ch] || ch));
+}
+
+function isSearchWordChar(ch) {
+  return Boolean(ch && /[\p{L}\p{N}_]/u.test(ch));
+}
+
+app.get('/api/search', auth.requireAuth, (req, res) => {
+  try {
+    const rawQuery = String(req.query.q || '').trim().slice(0, 120);
+    if (rawQuery.length < 2) {
+      return res.json({ query: rawQuery, totalMatches: 0, totalFiles: 0, truncated: false, results: [] });
+    }
+
+    const caseSensitive = req.query.case === '1';
+    const wholeWord = req.query.whole === '1';
+    const normalize = (s) => caseSensitive ? s : foldSpanishAccents(s).toLowerCase();
+    const needle = normalize(rawQuery);
+    const needleLen = needle.length;
+
+    const { contentRoot } = getUserDirs(req.user.id);
+    const rootResolved = path.resolve(contentRoot);
+    const rawFiles = walkMarkdownFiles(contentRoot, contentRoot);
+
+    const MAX_PER_FILE = 30;
+    const MAX_TOTAL = 200;
+    const results = [];
+    let totalMatches = 0;
+    let truncated = false;
+
+    for (const entry of rawFiles) {
+      if (totalMatches >= MAX_TOTAL) {
+        truncated = true;
+        break;
+      }
+
+      const relPath = typeof entry === 'string' ? entry : entry.path;
+      if (!relPath) continue;
+
+      const absPath = path.resolve(rootResolved, relPath);
+      if (!absPath.startsWith(rootResolved + path.sep) && absPath !== rootResolved) continue;
+
+      let content;
+      try {
+        content = fs.readFileSync(absPath, 'utf8');
+      } catch {
+        continue;
+      }
+
+      const lines = content.split(/\r?\n/);
+      const fileMatches = [];
+
+      for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        if (fileMatches.length >= MAX_PER_FILE || totalMatches >= MAX_TOTAL) {
+          truncated = true;
+          break;
+        }
+
+        const rawLine = lines[lineIdx];
+        if (!rawLine || rawLine.length < needleLen) continue;
+
+        const haystack = normalize(rawLine);
+        const hits = [];
+        let from = 0;
+
+        while (from <= haystack.length - needleLen) {
+          const idx = haystack.indexOf(needle, from);
+          if (idx === -1) break;
+
+          const end = idx + needleLen;
+          const okWord = !wholeWord || (!isSearchWordChar(haystack[idx - 1]) && !isSearchWordChar(haystack[end]));
+          if (okWord) {
+            hits.push([idx, end]);
+            from = end;
+          } else {
+            from = idx + 1;
+          }
+        }
+
+        if (!hits.length) continue;
+
+        // Ventana de contexto compacta manteniendo offsets exactos para resaltado
+        const leadSpaces = (rawLine.match(/^[\t ]*/) || [''])[0].length;
+        const sliceStart = Math.max(leadSpaces, hits[0][0] - 42);
+        const sliceEnd = Math.min(rawLine.length, sliceStart + 150);
+        const hasPrefix = sliceStart > leadSpaces;
+        const hasSuffix = sliceEnd < rawLine.length;
+        const prefix = hasPrefix ? '…' : '';
+        const suffix = hasSuffix ? '…' : '';
+        const offset = prefix.length - sliceStart;
+        const bodyEnd = prefix.length + (sliceEnd - sliceStart);
+
+        const ranges = [];
+        for (const [s, e] of hits) {
+          if (e <= sliceStart || s >= sliceEnd) continue;
+          const rs = Math.max(prefix.length, s + offset);
+          const re = Math.min(bodyEnd, e + offset);
+          if (re > rs) ranges.push([rs, re]);
+        }
+
+        fileMatches.push({
+          line: lineIdx,
+          snippet: prefix + rawLine.slice(sliceStart, sliceEnd) + suffix,
+          ranges
+        });
+        totalMatches++;
+      }
+
+      if (fileMatches.length) {
+        results.push({ file: relPath, matches: fileMatches });
+      }
+    }
+
+    res.json({
+      query: rawQuery,
+      totalMatches,
+      totalFiles: results.length,
+      truncated,
+      results
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Error al buscar en los documentos' });
+  }
+});
+
+function normalizeHeadingKey(str) {
+  return foldSpanishAccents(String(str || ''))
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function resolveTransferTargetPath(contentRoot, rawTarget) {
+  let clean = String(rawTarget || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '');
+  if (!clean) return null;
+
+  const segments = clean.split('/').filter(Boolean);
+  if (!segments.length || segments.some(s => s === '.' || s === '..')) return null;
+
+  let rel = segments.join('/');
+  if (!/\.md$/i.test(rel)) rel += '.md';
+
+  const existing = walkMarkdownFiles(contentRoot, contentRoot)
+    .map(item => (typeof item === 'string' ? item : item.path))
+    .filter(Boolean);
+
+  const relNorm = foldSpanishAccents(rel).toLowerCase();
+  const exactMatch = existing.find(p => foldSpanishAccents(p).toLowerCase() === relNorm);
+  if (exactMatch) return exactMatch;
+
+  // Si no se indicó carpeta, buscar coincidencia por nombre de archivo en todo el árbol
+  if (!rel.includes('/')) {
+    const baseMatch = existing.find(p => foldSpanishAccents(path.basename(p)).toLowerCase() === relNorm);
+    if (baseMatch) return baseMatch;
+  }
+
+  return rel;
+}
+
+function insertBlockIntoMarkdown(content, columnName, blockLines) {
+  const cleanBlock = blockLines.map(l => String(l).replace(/\r$/, ''));
+  const normalized = String(content || '').replace(/\r\n/g, '\n');
+
+  if (!columnName) {
+    const trimmedEnd = normalized.replace(/\n+$/, '');
+    const sep = trimmedEnd.length ? '\n' : '';
+    return `${trimmedEnd}${sep}${cleanBlock.join('\n')}\n`;
+  }
+
+  const lines = normalized.length ? normalized.split('\n') : [];
+  const targetKey = normalizeHeadingKey(columnName);
+
+  // Omitir frontmatter YAML inicial
+  let startRow = 0;
+  if (lines.length && lines[0].trim() === '---') {
+    for (let j = 1; j < lines.length; j++) {
+      if (lines[j].trim() === '---') {
+        startRow = j + 1;
+        break;
+      }
+    }
+  }
+
+  // Buscar columnas ## fuera de bloques de código
+  const headings = [];
+  let inFence = false;
+  let fenceMark = '';
+  for (let i = startRow; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    const fm = trimmed.match(/^(```|~~~)/);
+    if (fm) {
+      if (!inFence) { inFence = true; fenceMark = fm[1]; }
+      else if (fm[1] === fenceMark) { inFence = false; fenceMark = ''; }
+      continue;
+    }
+    if (inFence) continue;
+    const h = lines[i].match(/^(#{1,6})\s+(.+)$/);
+    if (h) {
+      headings.push({
+        line: i,
+        level: h[1].length,
+        title: h[2].trim(),
+        key: normalizeHeadingKey(h[2])
+      });
+    }
+  }
+
+  const h2s = headings.filter(h => h.level === 2);
+  let matched = h2s.find(h => h.key === targetKey);
+  if (!matched && targetKey) {
+    matched = h2s.find(h => h.key.includes(targetKey));
+  }
+
+  if (!matched) {
+    const trimmedEnd = normalized.replace(/\n+$/, '');
+    const sep = trimmedEnd.length ? '\n\n' : '';
+    return `${trimmedEnd}${sep}## ${columnName.trim()}\n${cleanBlock.join('\n')}\n`;
+  }
+
+  // Localizar el final de la sección (antes del siguiente # o ##)
+  const nextSection = headings.find(h => h.line > matched.line && h.level <= 2);
+  const sectionEnd = nextSection ? nextSection.line - 1 : lines.length - 1;
+
+  let insertAt = matched.line + 1;
+  for (let i = sectionEnd; i > matched.line; i--) {
+    if (lines[i].trim() !== '') {
+      insertAt = i + 1;
+      break;
+    }
+  }
+
+  lines.splice(insertAt, 0, ...cleanBlock);
+  return lines.join('\n').replace(/\n*$/, '\n');
+}
+
+app.post('/api/transfer', auth.requireAuth, (req, res) => {
+  try {
+    const sourceFile = String(req.body?.sourceFile || '').trim();
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (!items.length) {
+      return res.status(400).json({ error: 'No hay acciones pendientes para volcar.' });
+    }
+
+    const { contentRoot } = getUserDirs(req.user.id);
+    const rootResolved = path.resolve(contentRoot);
+    const results = [];
+
+    for (const item of items) {
+      const targetRel = resolveTransferTargetPath(contentRoot, item.targetFile);
+      if (!targetRel) {
+        results.push({ id: item.id, ok: false, error: 'Archivo destino no válido' });
+        continue;
+      }
+      if (sourceFile && foldSpanishAccents(targetRel).toLowerCase() === foldSpanishAccents(sourceFile).toLowerCase()) {
+        results.push({ id: item.id, ok: false, error: 'El destino coincide con la nota actual' });
+        continue;
+      }
+
+      const absTarget = path.resolve(rootResolved, targetRel);
+      if (!absTarget.startsWith(rootResolved + path.sep)) {
+        results.push({ id: item.id, ok: false, error: 'Ruta fuera del directorio del usuario' });
+        continue;
+      }
+
+      const blockLines = Array.isArray(item.lines) ? item.lines.filter(l => typeof l === 'string') : [];
+      if (!blockLines.length) {
+        results.push({ id: item.id, ok: false, error: 'Bloque vacío' });
+        continue;
+      }
+
+      fs.mkdirSync(path.dirname(absTarget), { recursive: true });
+      let currentContent = '';
+      if (fs.existsSync(absTarget)) {
+        currentContent = fs.readFileSync(absTarget, 'utf8');
+      } else {
+        const title = path.basename(targetRel, path.extname(targetRel));
+        currentContent = `# ${title}\n`;
+      }
+
+      const columnName = String(item.column || '').trim();
+      const updated = insertBlockIntoMarkdown(currentContent, columnName, blockLines);
+      fs.writeFileSync(absTarget, updated, 'utf8');
+
+      results.push({
+        id: item.id,
+        ok: true,
+        targetFile: targetRel,
+        column: columnName
+      });
+    }
+
+    res.json({
+      transferred: results.filter(r => r.ok).length,
+      results
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Error al volcar acciones entre archivos' });
+  }
+});
+
+
 app.get('/api/content', auth.requireAuth, (req, res) => {
   const target = resolveSafeMdPath(req.user.id, req.query.file || 'doc.md');
   if (!target) return res.status(400).send('Ruta inválida');
