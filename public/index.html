@@ -1421,7 +1421,113 @@
       cursor: pointer;
     }
 
-    
+        /* --- Bloques html-embed (iframe aislado) y modo página completa --- */
+    .mdmap-embed-card {
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+    }
+    .mdmap-embed-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-normal);
+      flex: 0 0 auto;
+    }
+    .mdmap-embed-title {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .mdmap-embed-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .mdmap-embed-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-primary);
+      color: var(--text-normal);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .mdmap-embed-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .mdmap-embed-frame {
+      width: 100%;
+      border: none;
+      display: block;
+      min-height: 460px;
+      background: #ffffff;
+    }
+
+    /* Expandir a pantalla completa (funciona también en móvil e iOS PWA) */
+    .mdmap-embed-card.is-expanded {
+      position: fixed;
+      inset: 0;
+      z-index: 210;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+    }
+    .mdmap-embed-card.is-expanded .mdmap-embed-frame {
+      flex: 1 1 auto;
+      height: 100% !important;
+      min-height: 0 !important;
+    }
+
+    /* Modo página web completa (frontmatter: mode: page) */
+    #knit-viewer.is-page-mode #knit-toc {
+      display: none !important;
+    }
+    #knit-viewer.is-page-mode #knit-content {
+      padding: 0 !important;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #knit-viewer.is-page-mode #knit-body {
+      max-width: none !important;
+      width: 100%;
+      height: 100%;
+      margin: 0 !important;
+      padding: 0 !important;
+      display: flex;
+      flex-direction: column;
+    }
+    #knit-viewer.is-page-mode .mdmap-embed-card {
+      flex: 1 1 auto;
+      height: 100%;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+    }
+    #knit-viewer.is-page-mode .mdmap-embed-frame {
+      flex: 1 1 auto;
+      height: 100% !important;
+      min-height: 0 !important;
+    }
+    #knit-viewer.is-page-mode #knit-body > p:has(> [data-src-line]:only-child) {
+      display: none;
+    }
+
 
 
     /* ====================================================================
@@ -3016,11 +3122,42 @@
 
     // --- Compilador de Documento Maquetado (Estilo RStudio Knit + KaTeX + DOMPurify + TOC) ---
     // Cambia la cabecera y la primera línea de compileKnitHtml por:
+    const HTML_EMBED_FENCE_RE = /^```html-embed(?:[ \t]+([^\r\n]*))?\r?\n([\s\S]*?)^```[ \t]*$/gm;
+
+    function isPageModeFrontmatter(rawMd) {
+      const m = String(rawMd || '').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      return Boolean(m && /^\s*mode\s*:\s*page\s*$/mi.test(m[1]));
+    }
+
+    function collapseHtmlEmbedsForMindmap(md) {
+      return String(md || '').replace(HTML_EMBED_FENCE_RE, (_, optsStr = '', rawHtml = '') => {
+        const titleMatch = rawHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        const embedTitle = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : 'HTML incrustado';
+        return `- 🌐 **${embedTitle}** *(vista interactiva en Doc / Knit)*`;
+      });
+    }
+
     function compileKnitHtml(rawMd, mode = 'icon') {
       let cleanMd = transformInteractiveMarkdown(cleanAgendaDates(rawMd, mode), 'knit')
         .replace(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/, '');
-      const mathBlocks = [];
 
+      // 1. Extraer bloques ```html-embed ANTES de KaTeX para no alterar ${...} ni $ en JS
+      const embedBlocks = [];
+      cleanMd = cleanMd.replace(HTML_EMBED_FENCE_RE, (_, optsStr = '', rawHtml = '') => {
+        const idx = embedBlocks.length;
+        const opts = String(optsStr || '').trim();
+        const isFull = /\bfull\b/i.test(opts);
+        const hMatch = opts.match(/\bheight\s*=\s*(\d{2,4})(px|vh)?\b/i);
+        const iframeHeight = hMatch ? `${hMatch[1]}${hMatch[2] || 'px'}` : (isFull ? '100%' : '76vh');
+        const titleMatch = rawHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        const embedTitle = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : 'HTML incrustado';
+
+        embedBlocks.push({ rawHtml, iframeHeight, embedTitle });
+        return `\n\n@@HTML_EMBED_${idx}@@\n\n`;
+      });
+
+      // 2. Bloques KaTeX
+      const mathBlocks = [];
       cleanMd = cleanMd.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
         const html = window.katex ? katex.renderToString(tex.trim(), { displayMode: true, throwOnError: false }) : '$$' + escapeHtml(tex) + '$$';
         mathBlocks.push(html);
@@ -3032,11 +3169,36 @@
         return '@@MATH_BLOCK_' + (mathBlocks.length - 1) + '@@';
       });
 
+      // 3. Marked + DOMPurify
       let bodyHtml = DOMPurify.sanitize(marked.parse(cleanMd), {
         ADD_TAGS: ['input', 'label', 'mark'],
         ADD_ATTR: ['type', 'checked', 'disabled', 'data-mdmap-pill', 'data-mdmap-task', 'data-line', 'data-occ', 'data-src-line']
       });
       bodyHtml = bodyHtml.replace(/@@MATH_BLOCK_(\d+)@@/g, (_, idx) => mathBlocks[Number(idx)]);
+
+      // 4. Reinyectar iframes aislados (después de DOMPurify y KaTeX)
+      bodyHtml = bodyHtml.replace(/<p>\s*@@HTML_EMBED_(\d+)@@\s*<\/p>|@@HTML_EMBED_(\d+)@@/g, (_, i1, i2) => {
+        const item = embedBlocks[Number(i1 ?? i2)];
+        if (!item) return '';
+        return `
+          <div class="mdmap-embed-card">
+            <div class="mdmap-embed-toolbar">
+              <span class="mdmap-embed-title">🌐 ${escapeHtml(item.embedTitle)}</span>
+              <div class="mdmap-embed-actions">
+                <button type="button" class="mdmap-embed-btn" data-embed-action="expand">⛶ Pantalla completa</button>
+                <button type="button" class="mdmap-embed-btn" data-embed-action="open">↗ Pestaña nueva</button>
+              </div>
+            </div>
+            <iframe
+              class="mdmap-embed-frame"
+              title="${escapeHtml(item.embedTitle)}"
+              sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
+              referrerpolicy="no-referrer-when-downgrade"
+              style="height:${item.iframeHeight};"
+              srcdoc="${escapeHtml(item.rawHtml)}"
+            ></iframe>
+          </div>`;
+      });
 
       const tempDiv = document.createElement('div');
       tempDiv.innerHTML = bodyHtml;
@@ -3053,10 +3215,46 @@
 
     function updateKnitPreview() {
       if (!isKnitView) return;
-      const { bodyHtml, tocHtml } = compileKnitHtml(cm.getValue());
+      const raw = cm.getValue();
+      const knitViewerEl = document.getElementById('knit-viewer');
+      if (knitViewerEl) {
+        knitViewerEl.classList.toggle('is-page-mode', isPageModeFrontmatter(raw));
+      }
+      const { bodyHtml, tocHtml } = compileKnitHtml(raw);
       document.getElementById('knit-body').innerHTML = bodyHtml;
       document.getElementById('knit-toc-list').innerHTML = tocHtml || '<small style="color:var(--text-muted)">Sin encabezados</small>';
     }
+
+    // Acciones delegadas de los botones del marco html-embed
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest?.('.mdmap-embed-btn');
+      if (!btn) return;
+      const card = btn.closest('.mdmap-embed-card');
+      if (!card) return;
+
+      if (btn.dataset.embedAction === 'expand') {
+        const expanded = card.classList.toggle('is-expanded');
+        btn.textContent = expanded ? '✕ Salir de pantalla completa' : '⛶ Pantalla completa';
+      } else if (btn.dataset.embedAction === 'open') {
+        const frame = card.querySelector('.mdmap-embed-frame');
+        const src = frame ? frame.getAttribute('srcdoc') : '';
+        if (!src) return;
+        const blob = new Blob([src], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank', 'noopener,noreferrer');
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const expandedCard = document.querySelector('.mdmap-embed-card.is-expanded');
+      if (!expandedCard) return;
+      expandedCard.classList.remove('is-expanded');
+      const btn = expandedCard.querySelector('[data-embed-action="expand"]');
+      if (btn) btn.textContent = '⛶ Pantalla completa';
+    });
+
 
     function renderPreview(forceFit = false, configChanged = false) {
       const md = cm.getValue();
@@ -3070,7 +3268,9 @@
           if (forceFit || state.autoFit) pendingFit = true;
           if (configChanged) applyMapConfig();
           ensureMindmapInteractiveObserver();
-          mmView.markdown = transformInteractiveMarkdown(cleanAgendaDates(md, 'icon'), 'mindmap');
+          mmView.markdown = collapseHtmlEmbedsForMindmap(
+            transformInteractiveMarkdown(cleanAgendaDates(md, 'icon'), 'mindmap')
+          );
           requestAnimationFrame(() => hydrateMindmapInteractive());
           setTimeout(() => hydrateMindmapInteractive(), 180);
           if (forceFit || state.autoFit) {
