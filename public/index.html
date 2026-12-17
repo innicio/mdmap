@@ -885,6 +885,58 @@
       font-size: 12px;
     }
 
+    /* --- Salto directo al editor desde Knit, Mapa y Tablero --- */
+    .CodeMirror-linebackground.cm-jump-flash {
+      background: rgba(124, 108, 246, 0.32) !important;
+      animation: mdmap-jump-flash 1.8s ease-out forwards;
+    }
+    @keyframes mdmap-jump-flash {
+      0% { background: rgba(124, 108, 246, 0.48); }
+      35% { background: rgba(124, 108, 246, 0.28); }
+      100% { background: transparent; }
+    }
+
+    #knit-body .knit-src-active {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      transition: background 0.25s ease, outline-color 0.25s ease;
+    }
+
+    #src-jump-toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(16px);
+      z-index: 140;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #src-jump-toast.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+
     /* --- Vista Tablero / Kanban --- */
     #board-viewer {
       display: none;
@@ -1162,8 +1214,19 @@
       .desktop-only { display: none !important; }
       .mobile-only { display: inline-flex !important; }
 
-      #app-header { padding: 0 8px; overflow-x: visible; }
-      #active-file-breadcrumb { max-width: 85px; font-size: 12px; }
+      #app-header {
+        padding: 0 6px;
+        gap: 4px;
+        justify-content: space-between;
+        overflow-x: visible;
+      }
+      #app-header .header-group {
+        gap: 3px;
+        flex-shrink: 0;
+      }
+      #active-file-breadcrumb {
+        display: none;
+      }
       #save-status {
         width: 8px; height: 8px; padding: 0; min-width: 8px;
         border-radius: 50%; overflow: hidden; text-indent: -9999px;
@@ -1172,9 +1235,45 @@
       #save-status.saving { background: #fbbf24; }
 
       .icon-btn {
-        min-width: 38px; min-height: 38px;
+        min-width: 32px; min-height: 32px;
+        width: 32px; height: 32px;
+        padding: 0;
+        font-size: 15px;
         display: inline-flex; align-items: center; justify-content: center;
       }
+      #mobile-mode-switch {
+        flex-shrink: 1;
+        min-width: 0;
+      }
+      #mobile-mode-switch button {
+        padding: 4px 7px;
+        min-width: 30px;
+        font-size: 14px;
+      }
+
+      /* Barra flotante de Presentación adaptada a móvil vertical */
+      #pres-controls {
+        left: 8px;
+        right: 8px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: auto;
+        max-width: calc(100vw - 16px);
+        box-sizing: border-box;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 5px;
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+      #pres-controls button,
+      #pres-controls select {
+        padding: 5px 8px;
+        font-size: 11.5px;
+      }
+      #pres-controls .pres-sep {
+        display: none;
+      }
+
 
       #app-workspace {
         display: block; position: relative;
@@ -1740,6 +1839,9 @@
     const Z_TS = '\u200C\u2062\u2060\u200C';
     const Z_TSEP = '\u200C\u2062\u2062\u200C';
     const Z_TE = '\u200C\u2062\u2064\u200C';
+    const Z_LS = '\u200C\u2064\u2060\u200C';
+    const Z_LE = '\u200C\u2064\u2064\u200C';
+
 
     const MM_SHADOW_STYLE_ID = 'mdmap-interactive-shadow-css';
     function parseMindmapTokens(raw) {
@@ -1750,12 +1852,14 @@
         const iH = raw.indexOf(Z_HS, pos);
         const iP = raw.indexOf(Z_PS, pos);
         const iT = raw.indexOf(Z_TS, pos);
+        const iL = raw.indexOf(Z_LS, pos);
 
         let kind = null;
         let hitIdx = -1;
         if (iH !== -1 && (hitIdx === -1 || iH < hitIdx)) { kind = 'mark'; hitIdx = iH; }
         if (iP !== -1 && (hitIdx === -1 || iP < hitIdx)) { kind = 'pill'; hitIdx = iP; }
         if (iT !== -1 && (hitIdx === -1 || iT < hitIdx)) { kind = 'task'; hitIdx = iT; }
+        if (iL !== -1 && (hitIdx === -1 || iL < hitIdx)) { kind = 'srcLine'; hitIdx = iL; }
 
         if (hitIdx === -1) {
           tokens.push({ type: 'text', text: raw.slice(pos) });
@@ -1775,6 +1879,16 @@
           }
           tokens.push({ type: 'mark', text: raw.slice(start, end) });
           pos = end + Z_HE.length;
+        } else if (kind === 'srcLine') {
+          const start = hitIdx + Z_LS.length;
+          const end = raw.indexOf(Z_LE, start);
+          if (end === -1) {
+            tokens.push({ type: 'text', text: raw.slice(hitIdx, start) });
+            pos = start;
+            continue;
+          }
+          tokens.push({ type: 'srcLine', payload: raw.slice(start, end) });
+          pos = end + Z_LE.length;
         } else if (kind === 'pill') {
           const start = hitIdx + Z_PS.length;
           const sep = raw.indexOf(Z_PSEP, start);
@@ -1810,6 +1924,7 @@
 
       return tokens;
     }
+
 
 
     let isHydratingMindmap = false;
@@ -1930,7 +2045,30 @@
           return txt;
         }).join('');
 
-        lines[row] = prefix + transformed;
+        let outLine = prefix + transformed;
+        const isStructuralOnly =
+          trimmed === '' ||
+          /^(?:[-*_]\s*){3,}$/.test(trimmed) ||
+          /^\|?[\s:-]+\|[\s|:-]*$/.test(trimmed) ||
+          /^[=-]+\s*$/.test(trimmed) ||
+          /^\[[^\]]+\]:\s+/.test(trimmed) ||
+          /^>\s*$/.test(trimmed) ||
+          /^</.test(trimmed);
+
+        if (!isStructuralOnly) {
+          const isTableRow = /^\s*\|/.test(trimmed);
+          if (target === 'knit') {
+            if (isTableRow) {
+              outLine = outLine.replace(/^(\s*\|)/, `$1<span data-src-line="${row}"></span>`);
+            } else {
+              outLine = outLine.replace(/(\s*)$/, `<span data-src-line="${row}"></span>$1`);
+            }
+          } else if (!isTableRow) {
+            outLine = outLine.replace(/\s+$/, '') + ' ' + Z_LS + encodeCompactPayload(String(row)) + Z_LE;
+          }
+        }
+
+        lines[row] = outLine;
       }
 
       return lines.join('\n');
@@ -2044,12 +2182,22 @@
         .mm-svg-pill:hover {
           opacity: 0.82;
         }
+        text.mm-src-jumpable {
+          cursor: pointer;
+        }
+        text.mm-src-active {
+          filter: drop-shadow(0 0 6px rgba(124, 108, 246, 0.85));
+        }
+
       `;
     }
 
     function bindMindmapSvgEvents(root) {
       if (!root || root.__mdmapSvgBound) return;
       root.__mdmapSvgBound = true;
+
+      let downX = 0;
+      let downY = 0;
 
       const findControl = (e) => {
         const path = e.composedPath ? e.composedPath() : [e.target];
@@ -2061,49 +2209,93 @@
         return null;
       };
 
+      const findJumpText = (e) => {
+        const path = e.composedPath ? e.composedPath() : [e.target];
+        for (const el of path) {
+          if (!el || !el.tagName) continue;
+          const tag = el.tagName.toLowerCase();
+          if (tag === 'a' || tag === 'button' || tag === 'circle') return null;
+          if (tag === 'text' && el.dataset && el.dataset.srcLine !== undefined) return el;
+        }
+        return null;
+      };
+
       const stopPan = (e) => {
+        if (e.clientX !== undefined) {
+          downX = e.clientX;
+          downY = e.clientY;
+        } else if (e.touches && e.touches[0]) {
+          downX = e.touches[0].clientX;
+          downY = e.touches[0].clientY;
+        }
         if (findControl(e)) e.stopPropagation();
       };
       root.addEventListener('pointerdown', stopPan, true);
       root.addEventListener('mousedown', stopPan, true);
       root.addEventListener('touchstart', stopPan, { capture: true, passive: true });
+
       root.addEventListener('dblclick', (e) => {
         if (findControl(e)) {
           e.preventDefault();
           e.stopPropagation();
+          return;
         }
+        if (typeof isPresenting !== 'undefined' && isPresenting) return;
+        const textEl = findJumpText(e);
+        if (!textEl) return;
+        e.preventDefault();
+        e.stopPropagation();
+        flashMindmapSourceNode(textEl);
+        jumpToSourceLine(Number(textEl.dataset.srcLine), { focus: true, openEditor: true });
       }, true);
 
       root.addEventListener('click', (e) => {
         const ctrl = findControl(e);
-        if (!ctrl) return;
-        e.preventDefault();
-        e.stopPropagation();
+        if (ctrl) {
+          e.preventDefault();
+          e.stopPropagation();
 
-        if (ctrl.dataset.readOnly === '1') return;
-        const lineNo = Number(ctrl.dataset.line);
-        const nextChecked = ctrl.dataset.checked !== '1';
+          if (ctrl.dataset.readOnly === '1') return;
+          const lineNo = Number(ctrl.dataset.line);
+          const nextChecked = ctrl.dataset.checked !== '1';
 
-        if (ctrl.dataset.mdmapPill === '1') {
-          const occ = Number(ctrl.dataset.occ);
-          if (toggleInteractivePill(lineNo, occ, nextChecked)) {
-            const selector = `[data-mdmap-pill="1"][data-line="${lineNo}"][data-occ="${occ}"]`;
-            root.querySelectorAll(selector).forEach(el => {
-              el.dataset.checked = nextChecked ? '1' : '0';
-              el.classList.toggle('is-checked', nextChecked);
-            });
+          if (ctrl.dataset.mdmapPill === '1') {
+            const occ = Number(ctrl.dataset.occ);
+            if (toggleInteractivePill(lineNo, occ, nextChecked)) {
+              const selector = `[data-mdmap-pill="1"][data-line="${lineNo}"][data-occ="${occ}"]`;
+              root.querySelectorAll(selector).forEach(el => {
+                el.dataset.checked = nextChecked ? '1' : '0';
+                el.classList.toggle('is-checked', nextChecked);
+              });
+            }
+          } else if (ctrl.dataset.mdmapTask === '1') {
+            if (toggleInteractiveTask(lineNo, nextChecked)) {
+              const selector = `[data-mdmap-task="1"][data-line="${lineNo}"]`;
+              root.querySelectorAll(selector).forEach(el => {
+                el.dataset.checked = nextChecked ? '1' : '0';
+                el.classList.toggle('is-checked', nextChecked);
+                if (el.tagName.toLowerCase() === 'tspan') {
+                  el.textContent = nextChecked ? '☑' : '☐';
+                }
+              });
+            }
           }
-        } else if (ctrl.dataset.mdmapTask === '1') {
-          if (toggleInteractiveTask(lineNo, nextChecked)) {
-            const selector = `[data-mdmap-task="1"][data-line="${lineNo}"]`;
-            root.querySelectorAll(selector).forEach(el => {
-              el.dataset.checked = nextChecked ? '1' : '0';
-              el.classList.toggle('is-checked', nextChecked);
-              if (el.tagName.toLowerCase() === 'tspan') {
-                el.textContent = nextChecked ? '☑' : '☐';
-              }
-            });
-          }
+          return;
+        }
+
+        if (typeof isPresenting !== 'undefined' && isPresenting) return;
+        if (Math.hypot((e.clientX || 0) - downX, (e.clientY || 0) - downY) > 6) return;
+        const textEl = findJumpText(e);
+        if (!textEl) return;
+
+        const lineNo = Number(textEl.dataset.srcLine);
+        if (Number.isNaN(lineNo)) return;
+        flashMindmapSourceNode(textEl);
+
+        if (e.altKey || isEditorCurrentlyVisible()) {
+          jumpToSourceLine(lineNo, { focus: e.altKey, openEditor: e.altKey });
+        } else {
+          showSourceJumpToast(lineNo, textEl.textContent);
         }
       }, true);
     }
@@ -2205,13 +2397,15 @@
         tspans.forEach(tspan => {
           const raw = tspan.textContent;
           if (!raw) return;
-          if (!raw.includes(Z_HS) && !raw.includes(Z_PS) && !raw.includes(Z_TS)) return;
+          if (!raw.includes(Z_HS) && !raw.includes(Z_PS) && !raw.includes(Z_TS) && !raw.includes(Z_LS)) return;
+
 
           const tokens = parseMindmapTokens(raw);
           const hasInteractive = tokens.some(t => t.type !== 'text');
           if (!hasInteractive) return;
 
           const frag = document.createDocumentFragment();
+          let nodeSrcLine = null;
           for (const tok of tokens) {
             if (tok.type === 'text') {
               frag.appendChild(document.createTextNode(tok.text));
@@ -2243,12 +2437,22 @@
               ts.dataset.readOnly = readOnly ? '1' : '0';
               ts.textContent = isChecked ? '☑' : '☐';
               frag.appendChild(ts);
+            } else if (tok.type === 'srcLine') {
+              nodeSrcLine = decodeCompactPayload(tok.payload);
+              const prev = frag.lastChild;
+              if (prev && prev.nodeType === Node.TEXT_NODE && prev.nodeValue.endsWith(' ')) {
+                prev.nodeValue = prev.nodeValue.slice(0, -1);
+              }
             }
           }
 
           tspan.textContent = '';
           tspan.appendChild(frag);
           if (tspan.parentNode) touchedTexts.add(tspan.parentNode);
+          if (nodeSrcLine !== null && tspan.parentNode) {
+            tspan.parentNode.dataset.srcLine = nodeSrcLine;
+            tspan.parentNode.classList.add('mm-src-jumpable');
+          }
         });
 
         touchedTexts.forEach(textEl => paintSvgBackgroundsForText(textEl));
@@ -2279,6 +2483,177 @@
     if (knitBodyInteractiveEl) {
       knitBodyInteractiveEl.addEventListener('change', handleInteractiveChangeEvent);
     }
+
+    // --- Motor de Salto al Editor (Knit, Mapa Mental y Tablero Kanban) ---
+    let jumpFlashTimer = null;
+    let jumpFlashLine = null;
+    let srcJumpToastTimer = null;
+    let srcJumpToastEl = null;
+
+    function isEditorCurrentlyVisible() {
+      const ed = document.getElementById('editor-container');
+      return Boolean(ed && ed.offsetWidth > 0 && ed.offsetHeight > 0);
+    }
+
+    function flashMindmapSourceNode(textEl) {
+      if (!textEl) return;
+      textEl.classList.add('mm-src-active');
+      setTimeout(() => textEl.classList.remove('mm-src-active'), 1100);
+    }
+
+    function hideSourceJumpToast() {
+      if (srcJumpToastTimer) {
+        clearTimeout(srcJumpToastTimer);
+        srcJumpToastTimer = null;
+      }
+      if (srcJumpToastEl) srcJumpToastEl.classList.remove('visible');
+    }
+
+    function showSourceJumpToast(lineNo, snippet = '') {
+      if (!srcJumpToastEl) {
+        srcJumpToastEl = document.createElement('button');
+        srcJumpToastEl.type = 'button';
+        srcJumpToastEl.id = 'src-jump-toast';
+        document.body.appendChild(srcJumpToastEl);
+      }
+      const clean = String(snippet || '').replace(/\s+/g, ' ').trim().slice(0, 26);
+      srcJumpToastEl.textContent = clean
+        ? `📍 Lín. ${lineNo + 1} (${clean}${clean.length >= 26 ? '…' : ''}) · Ir al editor ↗`
+        : `📍 Línea ${lineNo + 1} · Ir al editor ↗`;
+      srcJumpToastEl.onclick = () => {
+        hideSourceJumpToast();
+        jumpToSourceLine(lineNo, { focus: true, openEditor: true });
+      };
+      srcJumpToastEl.classList.add('visible');
+
+      if (srcJumpToastTimer) clearTimeout(srcJumpToastTimer);
+      srcJumpToastTimer = setTimeout(hideSourceJumpToast, 3500);
+    }
+
+    function unfoldMarksCoveringLine(lineNo) {
+      cm.getAllMarks().forEach(m => {
+        if (!m.__mdmapFold) return;
+        const pos = m.find();
+        if (pos && pos.from.line < lineNo && pos.to.line >= lineNo) {
+          m.clear();
+        }
+      });
+    }
+
+    function jumpToSourceLine(rawLineNo, { focus = false, openEditor = false } = {}) {
+      const maxLine = cm.lastLine();
+      const lineNo = Math.max(0, Math.min(maxLine, Number(rawLineNo) || 0));
+
+      let opened = false;
+      if (openEditor && !isEditorCurrentlyVisible()) {
+        opened = true;
+        if (window.innerWidth <= 768) {
+          if (typeof setMobileMode === 'function') setMobileMode('editor');
+        } else {
+          document.getElementById('btn-toggle-editor-desktop')?.click();
+        }
+      }
+
+      const executeJump = () => {
+        unfoldMarksCoveringLine(lineNo);
+        if (opened) cm.refresh();
+
+        if (jumpFlashTimer) {
+          clearTimeout(jumpFlashTimer);
+          jumpFlashTimer = null;
+        }
+        if (jumpFlashLine !== null) {
+          cm.removeLineClass(jumpFlashLine, 'background', 'cm-jump-flash');
+          jumpFlashLine = null;
+        }
+
+        cm.setCursor({ line: lineNo, ch: 0 });
+        const coords = cm.charCoords({ line: lineNo, ch: 0 }, 'local');
+        const viewH = cm.getScrollInfo().clientHeight || 300;
+        cm.scrollTo(null, Math.max(0, coords.top - viewH * 0.35));
+
+        cm.addLineClass(lineNo, 'background', 'cm-jump-flash');
+        jumpFlashLine = lineNo;
+        jumpFlashTimer = setTimeout(() => {
+          if (jumpFlashLine !== null) {
+            cm.removeLineClass(jumpFlashLine, 'background', 'cm-jump-flash');
+            jumpFlashLine = null;
+          }
+          jumpFlashTimer = null;
+        }, 1850);
+
+        if (focus) cm.focus();
+      };
+
+      if (opened) setTimeout(executeJump, 75);
+      else executeJump();
+    }
+
+    function findKnitSourceLine(block, clientY) {
+      if (!block) return null;
+      const allMarkers = [...block.querySelectorAll('[data-src-line]')];
+      if (!allMarkers.length) return null;
+
+      // Evitar capturar marcadores de sublistas hijas si se señaló el <li> padre
+      const ownMarkers = allMarkers.filter(m => m.closest('h1, h2, h3, h4, h5, h6, li, p, blockquote, tr') === block);
+      const list = ownMarkers.length ? ownMarkers : allMarkers;
+
+      let best = list[0];
+      let bestDist = Infinity;
+      for (const m of list) {
+        const dist = Math.abs(m.getBoundingClientRect().top - clientY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = m;
+        }
+      }
+      const n = Number(best.dataset.srcLine);
+      return Number.isNaN(n) ? null : n;
+    }
+
+    if (knitBodyInteractiveEl) {
+      let lastKnitActiveEl = null;
+      let knitActiveTimer = null;
+
+      const highlightKnitBlock = (block) => {
+        if (lastKnitActiveEl) lastKnitActiveEl.classList.remove('knit-src-active');
+        if (knitActiveTimer) clearTimeout(knitActiveTimer);
+        lastKnitActiveEl = block;
+        block.classList.add('knit-src-active');
+        knitActiveTimer = setTimeout(() => {
+          block.classList.remove('knit-src-active');
+          if (lastKnitActiveEl === block) lastKnitActiveEl = null;
+        }, 1300);
+      };
+
+      knitBodyInteractiveEl.addEventListener('click', (e) => {
+        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb')) return;
+        const sel = window.getSelection ? window.getSelection().toString().trim() : '';
+        if (sel.length > 0) return;
+
+        const block = e.target.closest('h1, h2, h3, h4, h5, h6, li, p, blockquote, tr');
+        const lineNo = findKnitSourceLine(block, e.clientY);
+        if (lineNo === null) return;
+
+        highlightKnitBlock(block);
+        if (e.altKey || isEditorCurrentlyVisible()) {
+          jumpToSourceLine(lineNo, { focus: e.altKey, openEditor: e.altKey });
+        } else {
+          showSourceJumpToast(lineNo, block.textContent);
+        }
+      });
+
+      knitBodyInteractiveEl.addEventListener('dblclick', (e) => {
+        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb')) return;
+        const block = e.target.closest('h1, h2, h3, h4, h5, h6, li, p, blockquote, tr');
+        const lineNo = findKnitSourceLine(block, e.clientY);
+        if (lineNo === null) return;
+
+        highlightKnitBlock(block);
+        jumpToSourceLine(lineNo, { focus: true, openEditor: true });
+      });
+    }
+
 
     function extractImagePaths(md) {
       const re = /!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
@@ -2426,7 +2801,7 @@
 
       let bodyHtml = DOMPurify.sanitize(marked.parse(cleanMd), {
         ADD_TAGS: ['input', 'label', 'mark'],
-        ADD_ATTR: ['type', 'checked', 'disabled', 'data-mdmap-pill', 'data-mdmap-task', 'data-line', 'data-occ']
+        ADD_ATTR: ['type', 'checked', 'disabled', 'data-mdmap-pill', 'data-mdmap-task', 'data-line', 'data-occ', 'data-src-line']
       });
       bodyHtml = bodyHtml.replace(/@@MATH_BLOCK_(\d+)@@/g, (_, idx) => mathBlocks[Number(idx)]);
 
@@ -3420,13 +3795,9 @@
     }
 
     function jumpFromBoardToLine(lineNo) {
-      if (window.innerWidth <= 768) {
-        document.getElementById('nav-edit')?.click();
-      }
-      cm.focus();
-      cm.setCursor({ line: lineNo, ch: 0 });
-      cm.scrollIntoView({ line: lineNo, ch: 0 }, 90);
+      jumpToSourceLine(lineNo, { focus: true, openEditor: true });
     }
+
 
     function renderBoard() {
       if (!boardColumnsEl) return;
@@ -4878,6 +5249,59 @@ ${safeMd}
     code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-family: monospace; }
     blockquote { border-left: 4px solid #7c6cf6; margin: 16px 0; padding: 6px 18px; background: #f8fafc; color: #475569; }
     @media (max-width: 768px) { nav#toc { display: none; } main { margin-left: 0; padding: 20px; } }
+    .mdmap-highlight {
+      background: rgba(253, 224, 71, 0.55);
+      color: inherit;
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+    .pill-check {
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      vertical-align: middle;
+      margin: 0 2px;
+    }
+    .pill-check input {
+      display: none;
+    }
+    .pill-check span {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 15px;
+      border: 1px solid #888;
+      font-size: 0.92em;
+      line-height: 1.35;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+    .pill-check input:checked + span {
+      background-color: #2ea44f;
+      color: #ffffff;
+      border-color: #2ea44f;
+    }
+    .mdmap-task-cb {
+      width: 15px;
+      height: 15px;
+      margin: 0 7px 0 0;
+      vertical-align: -2px;
+      cursor: pointer;
+      accent-color: #7c6cf6;
+    }
+    li:has(> .mdmap-task-cb),
+    li:has(> p > .mdmap-task-cb) {
+      list-style: none;
+      margin-left: -1.25em;
+    }
+    @media print {
+      .mdmap-highlight,
+      .pill-check span,
+      .pill-check input:checked + span {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -4926,6 +5350,57 @@ ${safeMd}
     .toc-box a { display: block; color: #000; text-decoration: none; font-size: 10pt; padding: 2pt 0; }
     .toc-box a.toc-h2 { padding-left: 12pt; }
     .toc-box a.toc-h3 { padding-left: 24pt; }
+    .mdmap-highlight {
+      background: #fef08a;
+      color: inherit;
+      padding: 0 3px;
+      border-radius: 3px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .pill-check {
+      display: inline-flex;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 2px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .pill-check input {
+      display: none;
+    }
+    .pill-check span {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 14px;
+      border: 1px solid #666;
+      font-size: 0.88em;
+      line-height: 1.3;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .pill-check input:checked + span {
+      background-color: #2ea44f;
+      color: #ffffff;
+      border-color: #2ea44f;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .mdmap-task-cb {
+      width: 13px;
+      height: 13px;
+      margin: 0 6px 0 0;
+      vertical-align: -2px;
+      accent-color: #333;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    li:has(> .mdmap-task-cb),
+    li:has(> p > .mdmap-task-cb) {
+      list-style: none;
+      margin-left: -1.25em;
+    }
+
   </style>
 </head>
 <body>
@@ -5056,7 +5531,8 @@ ${safeMd}
     const presBtnPrev = document.getElementById('pres-prev');
     const presBtnNext = document.getElementById('pres-next');
 
-    const PRES_DIM_MARKER = '\u200B\u2063';
+    const PRES_DIM_MARKER = '\u200C\u2063\u200C';
+    const PRES_DIM_STYLE_ID = 'mdmap-pres-dim-css';
 
     let isPresenting = false;
     let presFocus = true;
@@ -5074,37 +5550,52 @@ ${safeMd}
       presDimTimers = [];
     }
 
+    function ensurePresentationDimStyles(root) {
+      if (!root || root.getElementById?.(PRES_DIM_STYLE_ID)) return;
+      const style = document.createElement('style');
+      style.id = PRES_DIM_STYLE_ID;
+      style.textContent = `
+        .mm-pres-dimmed {
+          opacity: 0.24 !important;
+          filter: grayscale(100%) !important;
+          transition: opacity 0.18s ease, filter 0.18s ease;
+        }
+      `;
+      root.appendChild(style);
+    }
+
+    function findSingleNodeGroup(textEl) {
+      let g = textEl.parentElement;
+      if (!g || g.tagName.toLowerCase() !== 'g') return textEl;
+      while (g.parentElement && g.parentElement.tagName.toLowerCase() === 'g') {
+        const parentG = g.parentElement;
+        if (parentG.querySelectorAll('text').length === 1) {
+          g = parentG;
+        } else {
+          break;
+        }
+      }
+      return g;
+    }
+
     function applyPresentationFocusDimming() {
       const root = mmView.shadowRoot || mmView;
       if (!root) return;
 
-      const nodes = root.querySelectorAll('g[data-path], g.markmap-node');
-      const links = root.querySelectorAll('path.markmap-link, path[data-path]');
-      const dimmedPaths = new Set();
+      ensurePresentationDimStyles(root);
+      root.querySelectorAll('.mm-pres-dimmed').forEach(el => el.classList.remove('mm-pres-dimmed'));
+      if (!isPresenting || !presFocus) return;
 
-      nodes.forEach(g => {
-        g.style.opacity = '';
-        g.style.filter = '';
-        if (!isPresenting || !presFocus) return;
-
-        const labelEl = g.querySelector(':scope > foreignObject, :scope > text') || g;
-        if (labelEl.textContent && labelEl.textContent.includes(PRES_DIM_MARKER)) {
-          g.style.opacity = '0.26';
-          g.style.filter = 'grayscale(100%)';
-          const p = g.getAttribute('data-path');
-          if (p) dimmedPaths.add(p);
+      const dimmedTexts = new Set();
+      root.querySelectorAll('text').forEach(textEl => {
+        if (textEl.textContent && textEl.textContent.includes(PRES_DIM_MARKER)) {
+          dimmedTexts.add(textEl);
         }
       });
 
-      links.forEach(pathEl => {
-        pathEl.style.opacity = '';
-        pathEl.style.filter = '';
-        if (!isPresenting || !presFocus) return;
-        const p = pathEl.getAttribute('data-path');
-        if (p && dimmedPaths.has(p)) {
-          pathEl.style.opacity = '0.22';
-          pathEl.style.filter = 'grayscale(100%)';
-        }
+      dimmedTexts.forEach(textEl => {
+        const nodeG = findSingleNodeGroup(textEl);
+        nodeG.classList.add('mm-pres-dimmed');
       });
     }
 
@@ -5114,8 +5605,9 @@ ${safeMd}
       presDimObserver = new MutationObserver(() => {
         if (isPresenting) applyPresentationFocusDimming();
       });
-      presDimObserver.observe(root, { childList: true, subtree: true });
+      presDimObserver.observe(root, { childList: true, subtree: true, characterData: true });
     }
+
 
     function extractFrontmatterFocusLevel(fm) {
       const m = String(fm || '').match(/^\s*focusLevel\s*:\s*(2|3|4|exact)\s*$/mi);
@@ -5338,8 +5830,6 @@ ${safeMd}
     });
 
 
-    // --- Exportar Presentación HTML autónoma con Modo Foco y Zoom ---
-    // --- Exportar Presentación HTML autónoma (Markmap v1 + Modo Foco) ---
     document.getElementById('export-pres-html').onclick = async () => {
       const embeddedMd = mergeStateIntoFrontmatter(cleanAgendaDates(await embedImagesInMarkdown(cm.getValue()), 'icon'));
       const safeMd = embeddedMd.replace(/<\/script>/gi, '<\\/script>');
@@ -5356,8 +5846,8 @@ ${safeMd}
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>${title} — Presentación</title>
   <style>
-    html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; font-family: system-ui, sans-serif; background: ${scheme === 'dark' ? '#16171b' : '#ffffff'}; }
-    .markmap, markmap-view { width: 100vw; height: 100vh; display: block; }
+    html, body { margin: 0; padding: 0; width: 100vw; height: 100dvh; overflow: hidden; font-family: system-ui, sans-serif; background: ${scheme === 'dark' ? '#16171b' : '#ffffff'}; }
+    .markmap, markmap-view { width: 100vw; height: 100dvh; display: block; }
     .pres-bar {
       position: fixed; bottom: 16px; left: 16px; z-index: 20;
       display: flex; align-items: center; gap: 8px;
@@ -5365,15 +5855,25 @@ ${safeMd}
       padding: 7px 12px; border-radius: 10px; font-size: 13px;
       box-shadow: 0 4px 16px rgba(0,0,0,0.22);
     }
-    .pres-bar button {
+    .pres-bar button, .pres-bar select {
       cursor: pointer; padding: 5px 10px; border: none; border-radius: 6px;
       background: #334155; color: #fff; font-size: 12.5px;
     }
+    .pres-bar select { border: 1px solid #475569; padding: 4px 8px; font-size: 12px; }
     .pres-bar button:hover { background: #475569; }
     .pres-bar button:disabled { opacity: 0.4; cursor: default; }
     .pres-bar button.activo { background: #7c6cf6; }
     .pres-sep { width: 1px; height: 18px; background: #475569; }
     .hidden { display: none !important; }
+    @media (max-width: 768px) {
+      .pres-bar {
+        left: 8px; right: 8px; bottom: max(10px, env(safe-area-inset-bottom));
+        max-width: calc(100vw - 16px); box-sizing: border-box;
+        flex-wrap: wrap; justify-content: center; gap: 5px; padding: 6px 8px; font-size: 12px;
+      }
+      .pres-bar button, .pres-bar select { padding: 5px 8px; font-size: 11.5px; }
+      .pres-sep { display: none; }
+    }
   </style>
   <script type="module" src="https://cdn.jsdelivr.net/npm/@markmap/autoloader@1/+esm"><\/script>
 </head>
@@ -5390,6 +5890,12 @@ ${safeMd}
 
   <div id="bar-pres" class="pres-bar">
     <button id="btn-foco" class="activo" title="Atajo: F">Modo foco: ON</button>
+    <select id="sel-foco-nivel" title="Nivel hasta el que se mantiene el foco">
+      <option value="2">Nivel H2</option>
+      <option value="3">Nivel H3</option>
+      <option value="4">Nivel H4</option>
+      <option value="exact">Rama exacta</option>
+    </select>
     <div class="pres-sep"></div>
     <button id="btn-prev">⬅</button>
     <span id="pres-ind">1 / 1</span>
@@ -5400,20 +5906,94 @@ ${safeMd}
 
   <script>
     const fullMarkdown = ${mdJson};
-    let enPres = true, modoFoco = true, paso = 1, items = [], fm = '';
+    const DIM_MARKER = '\\u200C\\u2063\\u200C';
+    const DIM_STYLE_ID = 'mdmap-exp-dim-css';
+    let enPres = true, modoFoco = true, focoNivel = '2', paso = 1, items = [], fm = '';
+    let dimObserver = null, dimTimers = [];
 
     function getMmView() { return document.querySelector('markmap-view'); }
+
+    function extractFocusLevel(front) {
+      const m = String(front || '').match(/^\\s*focusLevel\\s*:\\s*(2|3|4|exact)\\s*$/mi);
+      return m ? m[1].toLowerCase() : null;
+    }
+
+    function ensureDimStyles(root) {
+      if (!root || root.getElementById?.(DIM_STYLE_ID)) return;
+      const st = document.createElement('style');
+      st.id = DIM_STYLE_ID;
+      st.textContent = '.mm-pres-dimmed { opacity: 0.24 !important; filter: grayscale(100%) !important; transition: opacity 0.18s ease, filter 0.18s ease; }';
+      root.appendChild(st);
+    }
+
+    function findNodeGroup(textEl) {
+      let g = textEl.parentElement;
+      if (!g || g.tagName.toLowerCase() !== 'g') return textEl;
+      while (g.parentElement && g.parentElement.tagName.toLowerCase() === 'g') {
+        const p = g.parentElement;
+        if (p.querySelectorAll('text').length === 1) g = p;
+        else break;
+      }
+      return g;
+    }
+
+    function applyDimming() {
+      const mmView = getMmView();
+      const root = mmView?.shadowRoot || mmView;
+      if (!root) return;
+      ensureDimStyles(root);
+      root.querySelectorAll('.mm-pres-dimmed').forEach(el => el.classList.remove('mm-pres-dimmed'));
+      if (!enPres || !modoFoco) return;
+      root.querySelectorAll('text').forEach(t => {
+        if (t.textContent && t.textContent.includes(DIM_MARKER)) {
+          findNodeGroup(t).classList.add('mm-pres-dimmed');
+        }
+      });
+    }
+
+    function ensureDimObserver() {
+      const mmView = getMmView();
+      const root = mmView?.shadowRoot || mmView;
+      if (!root || dimObserver) return;
+      dimObserver = new MutationObserver(() => { if (enPres) applyDimming(); });
+      dimObserver.observe(root, { childList: true, subtree: true, characterData: true });
+    }
 
     function parseSteps(md) {
       let body = md, front = '';
       const m = md.match(/^(---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n?)/);
       if (m) { front = m[1]; body = md.slice(front.length); }
       const out = [];
+      const stack = [];
+      let lastHeadingDepth = 1;
+      let listIndentStack = [];
+
       for (const line of body.split(/\\r?\\n/)) {
         const t = line.trim();
         if (!t) continue;
-        if (/^(#{1,6}\\s+|[-*+]\\s+|\\d+\\.\\s+)/.test(t) || out.length === 0) {
-          out.push({ text: line, isH1: /^#\\s+/.test(t), isH2: /^##\\s+/.test(t) });
+        const hMatch = t.match(/^(#{1,6})\\s+/);
+        const listMatch = !hMatch ? line.match(/^([\\t ]*)(?:[-*+]|\\d+\\.)\\s+/) : null;
+        if (hMatch || listMatch || out.length === 0) {
+          let depth = 1;
+          if (hMatch) {
+            depth = hMatch[1].length;
+            lastHeadingDepth = depth;
+            listIndentStack = [];
+          } else if (listMatch) {
+            const cols = listMatch[1].replace(/\\t/g, '  ').length;
+            while (listIndentStack.length && listIndentStack[listIndentStack.length - 1].cols >= cols) {
+              listIndentStack.pop();
+            }
+            depth = listIndentStack.length ? listIndentStack[listIndentStack.length - 1].depth + 1 : lastHeadingDepth + 1;
+            listIndentStack.push({ cols, depth });
+          } else {
+            depth = lastHeadingDepth + 1;
+          }
+          while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
+          const parentIdx = stack.length ? stack[stack.length - 1].idx : -1;
+          const idx = out.length;
+          out.push({ text: line, depth, parentIdx });
+          stack.push({ idx, depth });
         } else {
           out[out.length - 1].text += '\\n' + line;
         }
@@ -5425,28 +6005,50 @@ ${safeMd}
       const mmView = getMmView();
       if (!mmView) return;
       const slice = items.slice(0, paso);
-      let lastH2 = -1;
-      for (let i = slice.length - 1; i >= 0; i--) {
-        if (slice[i].isH2) { lastH2 = i; break; }
-      }
+      const currIdx = slice.length - 1;
       const visible = [];
-      slice.forEach((it, idx) => {
-        if (!modoFoco || lastH2 === -1 || idx >= lastH2) {
-          visible.push(it.text);
-        } else if (it.isH1) {
-          visible.push(it.text);
-        } else if (it.isH2) {
-          const headingOnly = it.text.split(/\\r?\\n/)[0];
-          visible.push(
-            headingOnly.replace(
-              /^(##\\s+)(.*)$/,
-              '$1<span style="opacity:0.32;">$2</span>'
-            )
-          );
+
+      if (!modoFoco || currIdx < 0) {
+        slice.forEach(it => visible.push(it.text));
+      } else {
+        const targetDepth = focoNivel === 'exact'
+          ? Math.max(2, slice[currIdx].depth - 1)
+          : Number(focoNivel);
+        let anchorIdx = currIdx;
+        while (anchorIdx >= 0 && slice[anchorIdx].depth > targetDepth) {
+          const p = slice[anchorIdx].parentIdx;
+          if (p < 0) break;
+          anchorIdx = p;
         }
-      });
+        if (anchorIdx < 0 || slice[anchorIdx].depth < 2) {
+          slice.forEach(it => visible.push(it.text));
+        } else {
+          const ancestors = new Set([-1]);
+          let w = slice[anchorIdx].parentIdx;
+          while (w >= 0) { ancestors.add(w); w = slice[w].parentIdx; }
+          const isDesc = (idx) => {
+            let p = slice[idx].parentIdx;
+            while (p >= 0) { if (p === anchorIdx) return true; p = slice[p].parentIdx; }
+            return false;
+          };
+          slice.forEach((it, idx) => {
+            if (idx === anchorIdx || ancestors.has(idx) || isDesc(idx)) {
+              visible.push(it.text);
+            } else if (ancestors.has(it.parentIdx)) {
+              visible.push(it.text.split(/\\r?\\n/)[0] + DIM_MARKER);
+            }
+          });
+        }
+      }
+
+      ensureDimObserver();
       mmView.markdown = fm + visible.join('\\n');
-      setTimeout(() => mmView.mm?.fit(), 140);
+      dimTimers.forEach(t => clearTimeout(t));
+      dimTimers = [
+        setTimeout(() => { applyDimming(); mmView.mm?.fit(); }, 140),
+        setTimeout(() => { applyDimming(); mmView.mm?.fit(); }, 320)
+      ];
+      requestAnimationFrame(() => applyDimming());
 
       document.getElementById('pres-ind').textContent = paso + ' / ' + items.length;
       document.getElementById('btn-prev').disabled = paso <= 1;
@@ -5454,12 +6056,21 @@ ${safeMd}
       const bf = document.getElementById('btn-foco');
       bf.textContent = 'Modo foco: ' + (modoFoco ? 'ON' : 'OFF');
       bf.classList.toggle('activo', modoFoco);
+      const sel = document.getElementById('sel-foco-nivel');
+      if (sel) {
+        sel.value = focoNivel;
+        sel.classList.toggle('hidden', !modoFoco);
+      }
     }
 
     function startPres() {
       const parsed = parseSteps(fullMarkdown);
       if (!parsed.out.length) return;
-      fm = parsed.front; items = parsed.out; paso = 1; enPres = true;
+      fm = parsed.front;
+      items = parsed.out;
+      focoNivel = extractFocusLevel(fm) || '2';
+      paso = 1;
+      enPres = true;
       document.getElementById('bar-normal').classList.add('hidden');
       document.getElementById('bar-pres').classList.remove('hidden');
       renderStep();
@@ -5467,13 +6078,15 @@ ${safeMd}
 
     function stopPres() {
       enPres = false;
-      document.getElementById('bar-pres').classList.add('hidden');
-      document.getElementById('bar-normal').classList.remove('hidden');
+      dimTimers.forEach(t => clearTimeout(t));
+      dimTimers = [];
       const mmView = getMmView();
       if (mmView) {
         mmView.markdown = fullMarkdown;
-        setTimeout(() => mmView.mm?.fit(), 120);
+        setTimeout(() => { applyDimming(); mmView.mm?.fit(); }, 140);
       }
+      document.getElementById('bar-pres').classList.add('hidden');
+      document.getElementById('bar-normal').classList.remove('hidden');
     }
 
     document.getElementById('btn-start-pres').onclick = startPres;
@@ -5481,22 +6094,37 @@ ${safeMd}
     document.getElementById('btn-prev').onclick = () => { if (paso > 1) { paso--; renderStep(); } };
     document.getElementById('btn-next').onclick = () => { if (paso < items.length) { paso++; renderStep(); } };
     document.getElementById('btn-foco').onclick = () => { modoFoco = !modoFoco; renderStep(); };
+    document.getElementById('sel-foco-nivel').onchange = (e) => { focoNivel = e.target.value; renderStep(); };
 
     document.addEventListener('keydown', (e) => {
-      if (!enPres) { if (e.key === 'p' || e.key === 'P') startPres(); return; }
-      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); if (paso < items.length) { paso++; renderStep(); } }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); if (paso > 1) { paso--; renderStep(); } }
-      else if (e.key === 'f' || e.key === 'F') { modoFoco = !modoFoco; renderStep(); }
-      else if (e.key === 'Escape') stopPres();
+      if (!enPres) {
+        if (e.key === 'p' || e.key === 'P') startPres();
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        if (paso < items.length) { paso++; renderStep(); }
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (paso > 1) { paso--; renderStep(); }
+      } else if (e.key === 'f' || e.key === 'F') {
+        modoFoco = !modoFoco;
+        renderStep();
+      } else if (e.key === '0') {
+        getMmView()?.mm?.fit();
+      } else if (e.key === 'Escape') {
+        stopPres();
+      }
     });
 
-    // Esperar a que @markmap/autoloader monte <markmap-view> para arrancar en el paso 1
-    const waitReady = setInterval(() => {
-      if (getMmView()) {
-        clearInterval(waitReady);
+    (function waitForMarkmap() {
+      const mv = getMmView();
+      if (mv && 'markdown' in mv) {
         startPres();
+      } else {
+        setTimeout(waitForMarkmap, 120);
       }
-    }, 80);
+    })();
   <\/script>
 </body>
 </html>`;
@@ -5507,7 +6135,7 @@ ${safeMd}
       a.href = url;
       a.download = `${currentFile.replace('.md', '').replace(/\//g, '_')}_presentacion.html`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
 
     // --- Agenda Global y Calendario ---
