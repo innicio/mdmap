@@ -195,6 +195,7 @@
       padding: 6px 12px; font-weight: 700; color: var(--text-muted);
       font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 6px;
     }
+    .board-card .pill-check span { padding: 1px 8px; font-size: 11.5px; }
     .file-item {
       padding: 7px 12px 7px 20px; cursor: pointer; display: flex;
       justify-content: space-between; align-items: center; font-size: 13px;
@@ -519,11 +520,18 @@
       padding-top: 0 !important;
       height: 100dvh !important;
     }
+        body.presentation-mode #center-stage #viewer-container,
     body.presentation-mode #viewer-container {
       display: flex !important;
       width: 100vw !important;
       height: 100dvh !important;
     }
+    body.presentation-mode #mindmap {
+      display: block !important;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
     #pres-controls {
       position: fixed; bottom: 20px; right: 20px; z-index: 120;
       display: flex; align-items: center; gap: 8px;
@@ -540,6 +548,33 @@
     #pres-controls button:disabled { opacity: 0.4; cursor: default; }
     #pres-controls button.active { background: var(--accent); }
     #pres-controls .pres-sep { width: 1px; height: 18px; background: #475569; }
+
+    /* Selector de grado de foco en Modo Presentación */
+    #pres-controls select {
+      background: #334155;
+      color: #fff;
+      border: 1px solid #475569;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    #pres-controls select.hidden { display: none; }
+
+    /* Cabeceras de categoría en la Paleta del Rayo */
+    .cmd-group-header {
+      padding: 7px 12px 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border);
+      user-select: none;
+    }
+    .cmd-group-header:first-child { border-top: none; }
+
 
     /* Barra Inferior Conmutable (Inicialmente Oculta) */
     #bottom-nav {
@@ -621,6 +656,58 @@
     @media (max-width: 768px) {
       .cm-foldgutter { display: none; }
     }
+
+        /* --- Subrayado ==texto==, Botones Pill y Checkboxes Interactivos (Knit) --- */
+    .mdmap-highlight {
+      background: rgba(250, 204, 21, 0.34);
+      color: inherit;
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+    body.theme-light .mdmap-highlight {
+      background: rgba(253, 224, 71, 0.58);
+    }
+
+    .pill-check {
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      vertical-align: middle;
+      margin: 0 2px;
+    }
+    .pill-check input {
+      display: none;
+    }
+    .pill-check span {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 15px;
+      border: 1px solid #888;
+      font-size: 0.92em;
+      line-height: 1.35;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+    .pill-check input:checked + span {
+      background-color: #2ea44f;
+      color: #ffffff;
+      border-color: #2ea44f;
+    }
+
+    #knit-body .mdmap-task-cb {
+      width: 15px;
+      height: 15px;
+      margin: 0 7px 0 0;
+      vertical-align: -2px;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+    #knit-body li:has(> .mdmap-task-cb),
+    #knit-body li:has(> p > .mdmap-task-cb) {
+      list-style: none;
+      margin-left: -1.25em;
+    }
+
 
     /* Barra Contextual sobre el Teclado Virtual (anclada al flex del editor, nunca se descuelga) */
     #keyboard-toolbar {
@@ -1233,25 +1320,28 @@
   <header id="app-header">
     <div class="header-group">
       <button id="btn-left-drawer" class="icon-btn" title="Mostrar/Ocultar Archivos">📁</button>
-      <span id="active-file-breadcrumb">doc.md</span>
+      <span id="active-file-breadcrumb">guia-mdmap.md</span>
       <span id="save-status" class="saved" title="Estado de guardado">Guardado</span>
     </div>
 
-    <!-- Selector segmentado de 3 vías exclusivo para móvil -->
+    <!-- Selector segmentado de 4 vías exclusivo para móvil -->
     <div class="segmented-control mobile-only" id="mobile-mode-switch" role="tablist">
       <button data-mode="editor" class="active" title="Editor Markdown">✏️</button>
       <button data-mode="map" title="Mapa Mental">🗺️</button>
       <button data-mode="knit" title="Documento Knit">📄</button>
+      <button data-mode="board" title="Tablero Kanban">📋</button>
     </div>
 
     <!-- Controles centrales de escritorio -->
     <div class="header-group desktop-only">
       <button id="btn-toggle-editor-desktop" class="active" title="Mostrar/Ocultar Editor">⇄ Editor</button>
       <button id="btn-view-mode" class="primary" title="Alternar entre Mapa Mental y Documento Maquetado (Knit)">📄 Vista Doc / Knit</button>
+      <button id="btn-board-mode" title="Abrir/Cerrar Vista Tablero Kanban">📋 Tablero</button>
       <button id="btn-fit" title="Encajar mapa">⊡ Ajustar</button>
       <button id="btn-solid-color" title="Congelar colores por rama principal (colorDepth: 2)">Color sólido</button>
       <button id="btn-wrap-text" title="Ajustar ancho máximo de nodo (wrapWidth)">Ajustar texto</button>
     </div>
+
 
     <div class="header-group">
       <button id="btn-find-top" class="icon-btn desktop-only" title="Buscar y reemplazar (Ctrl+F)">🔍</button>
@@ -1470,6 +1560,12 @@
   <!-- Controles flotantes del Modo Presentación en vivo -->
   <div id="pres-controls" class="hidden">
     <button type="button" id="pres-focus" class="active" title="Atajo: tecla F">Modo foco: ON</button>
+    <select id="pres-focus-level" title="Nivel hasta el que se mantiene el foco (o focusLevel en frontmatter)">
+      <option value="2">Nivel H2</option>
+      <option value="3">Nivel H3</option>
+      <option value="4">Nivel H4</option>
+      <option value="exact">Rama exacta</option>
+    </select>
     <button type="button" id="pres-fit" title="Atajo: tecla 0">Encuadrar</button>
     <div class="pres-sep"></div>
     <button type="button" id="pres-prev">⬅</button>
@@ -1551,7 +1647,7 @@
       mono: ['#7c6cf6']
     };
 
-    let currentFile = 'doc.md';
+    let currentFile = 'guia-mdmap.md';
     let contentCache = '';
     let saveTimer = null;
     let renderTimer = null;
@@ -1625,6 +1721,563 @@
 
       body = body.replace(/@@CODE_BLOCK_(\d+)@@/g, (_, idx) => codeBlocks[Number(idx)]);
       return fm + body;
+    }
+
+    // --- Subrayado ==texto==, Botones Pill ({{Palabra}} / {{x:Palabra}}) y Checkboxes Interactivos ---
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const HIGHLIGHT_SYNTAX_RE = /==(?=\S)([^=\n]*?\S)==/g;
+    const PILL_SYNTAX_RE = /\{\{\s*(?:([xX]):\s*)?([^\s{}](?:[^{}\n]*[^\s{}])?)\s*\}\}/g;
+    const TASK_LINE_RE = /^([\t ]*(?:[-*+]|\d+\.)\s+)\[([ xX])\](\s+)(.*)$/;
+
+    // Codificación compacta sin \u200B ni \u2063 (no corta palabras y no choca con PRES_DIM_MARKER)
+    const B4_CHARS = ['\u2060', '\u2061', '\u2062', '\u2064'];
+    const B4_ALPHABET = '0123456789:';
+    const Z_HS = '\u200C\u2060\u2060\u200C';
+    const Z_HE = '\u200C\u2060\u2064\u200C';
+    const Z_PS = '\u200C\u2061\u2060\u200C';
+    const Z_PSEP = '\u200C\u2061\u2062\u200C';
+    const Z_PE = '\u200C\u2061\u2064\u200C';
+    const Z_TS = '\u200C\u2062\u2060\u200C';
+    const Z_TSEP = '\u200C\u2062\u2062\u200C';
+    const Z_TE = '\u200C\u2062\u2064\u200C';
+
+    const MM_SHADOW_STYLE_ID = 'mdmap-interactive-shadow-css';
+    function parseMindmapTokens(raw) {
+      const tokens = [];
+      let pos = 0;
+
+      while (pos < raw.length) {
+        const iH = raw.indexOf(Z_HS, pos);
+        const iP = raw.indexOf(Z_PS, pos);
+        const iT = raw.indexOf(Z_TS, pos);
+
+        let kind = null;
+        let hitIdx = -1;
+        if (iH !== -1 && (hitIdx === -1 || iH < hitIdx)) { kind = 'mark'; hitIdx = iH; }
+        if (iP !== -1 && (hitIdx === -1 || iP < hitIdx)) { kind = 'pill'; hitIdx = iP; }
+        if (iT !== -1 && (hitIdx === -1 || iT < hitIdx)) { kind = 'task'; hitIdx = iT; }
+
+        if (hitIdx === -1) {
+          tokens.push({ type: 'text', text: raw.slice(pos) });
+          break;
+        }
+        if (hitIdx > pos) {
+          tokens.push({ type: 'text', text: raw.slice(pos, hitIdx) });
+        }
+
+        if (kind === 'mark') {
+          const start = hitIdx + Z_HS.length;
+          const end = raw.indexOf(Z_HE, start);
+          if (end === -1) {
+            tokens.push({ type: 'text', text: raw.slice(hitIdx, start) });
+            pos = start;
+            continue;
+          }
+          tokens.push({ type: 'mark', text: raw.slice(start, end) });
+          pos = end + Z_HE.length;
+        } else if (kind === 'pill') {
+          const start = hitIdx + Z_PS.length;
+          const sep = raw.indexOf(Z_PSEP, start);
+          const end = sep !== -1 ? raw.indexOf(Z_PE, sep + Z_PSEP.length) : -1;
+          if (sep === -1 || end === -1) {
+            tokens.push({ type: 'text', text: raw.slice(hitIdx, start) });
+            pos = start;
+            continue;
+          }
+          tokens.push({
+            type: 'pill',
+            payload: raw.slice(start, sep),
+            text: raw.slice(sep + Z_PSEP.length, end)
+          });
+          pos = end + Z_PE.length;
+        } else {
+          const start = hitIdx + Z_TS.length;
+          const sep = raw.indexOf(Z_TSEP, start);
+          const end = sep !== -1 ? raw.indexOf(Z_TE, sep + Z_TSEP.length) : -1;
+          if (sep === -1 || end === -1) {
+            tokens.push({ type: 'text', text: raw.slice(hitIdx, start) });
+            pos = start;
+            continue;
+          }
+          tokens.push({
+            type: 'task',
+            payload: raw.slice(start, sep),
+            text: raw.slice(sep + Z_TSEP.length, end)
+          });
+          pos = end + Z_TE.length;
+        }
+      }
+
+      return tokens;
+    }
+
+
+    let isHydratingMindmap = false;
+    let mmInteractiveObserver = null;
+    let mmHydrateRaf = null;
+
+    function encodeCompactPayload(str) {
+      let out = '';
+      for (let i = 0; i < str.length; i++) {
+        const idx = B4_ALPHABET.indexOf(str[i]);
+        if (idx < 0) continue;
+        out += B4_CHARS[(idx >> 2) & 3] + B4_CHARS[idx & 3];
+      }
+      return out;
+    }
+
+    function decodeCompactPayload(encoded) {
+      let out = '';
+      for (let i = 0; i + 1 < encoded.length; i += 2) {
+        const hi = B4_CHARS.indexOf(encoded[i]);
+        const lo = B4_CHARS.indexOf(encoded[i + 1]);
+        if (hi < 0 || lo < 0) continue;
+        const ch = B4_ALPHABET[(hi << 2) | lo];
+        if (ch !== undefined) out += ch;
+      }
+      return out;
+    }
+
+    function splitInlineProtected(line) {
+      const re = /(`+[^`\n]*?`+|\$\$[^$\n]+?\$\$\vert{}\$(?!\s)(?:[^$\n\\]|\\.)+?\$(?!\d))/g;
+      const out = [];
+      let last = 0;
+      let m;
+      while ((m = re.exec(line)) !== null) {
+        if (m.index > last) out.push({ text: line.slice(last, m.index), protected: false });
+        out.push({ text: m[0], protected: true });
+        last = re.lastIndex;
+      }
+      if (last < line.length) out.push({ text: line.slice(last), protected: false });
+      return out;
+    }
+
+    function transformInteractiveMarkdown(md, target = 'knit') {
+      const lines = String(md || '').split(/\r?\n/);
+      const total = lines.length;
+      const readOnly = typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE;
+      let startRow = 0;
+
+      if (total > 0 && lines[0].trim() === '---') {
+        for (let j = 1; j < total; j++) {
+          if (lines[j].trim() === '---') {
+            startRow = j + 1;
+            break;
+          }
+        }
+      }
+
+      let inFence = false;
+      let fenceMark = '';
+      let inDisplayMath = false;
+
+      for (let row = startRow; row < total; row++) {
+        let line = lines[row];
+        const trimmed = line.trim();
+
+        const fm = trimmed.match(/^(```|~~~)/);
+        if (fm) {
+          if (!inFence) { inFence = true; fenceMark = fm[1]; }
+          else if (fm[1] === fenceMark) { inFence = false; fenceMark = ''; }
+          continue;
+        }
+        if (inFence) continue;
+
+        if (trimmed === '$$') {
+          inDisplayMath = !inDisplayMath;
+          continue;
+        }
+        if (inDisplayMath) continue;
+
+        // 1. Checkbox de tarea al inicio de línea
+        let prefix = '';
+        const taskMatch = line.match(TASK_LINE_RE);
+        if (taskMatch) {
+          const checked = taskMatch[2].toLowerCase() === 'x';
+          if (target === 'knit') {
+            prefix = `${taskMatch[1]}<input type="checkbox" class="mdmap-task-cb" data-mdmap-task="1" data-line="${row}"${checked ? ' checked' : ''}${readOnly ? ' disabled' : ''}>${taskMatch[3]}`;
+          } else {
+            const symbol = checked ? '☑' : '☐';
+            prefix = `${taskMatch[1]}${Z_TS}${encodeCompactPayload(`${row}:${checked ? 1 : 0}`)}${Z_TSEP}${symbol}${Z_TE} `;
+          }
+          line = taskMatch[4];
+        }
+
+        // 2. Pills {{Palabra}} / {{x:Palabra}} y Subrayado ==texto== fuera de código y KaTeX
+        let pillOcc = 0;
+        const transformed = splitInlineProtected(line).map(seg => {
+          if (seg.protected) return seg.text;
+
+          let txt = seg.text.replace(PILL_SYNTAX_RE, (_, flag, rawLabel) => {
+            const occ = pillOcc++;
+            const checked = Boolean(flag);
+            const label = rawLabel.trim();
+            if (target === 'knit') {
+              return `<label class="pill-check"><input type="checkbox" data-mdmap-pill="1" data-line="${row}" data-occ="${occ}"${checked ? ' checked' : ''}${readOnly ? ' disabled' : ''}><span>${escapeHtml(label)}</span></label>`;
+            }
+            const safeLabel = `\u00A0${label.replace(/\s+/g, '\u00A0')}\u00A0`;
+            return `${Z_PS}${encodeCompactPayload(`${row}:${occ}:${checked ? 1 : 0}`)}${Z_PSEP}${safeLabel}${Z_PE}`;
+          });
+
+          txt = txt.replace(HIGHLIGHT_SYNTAX_RE, (_, inner) => {
+            if (target === 'knit') {
+              return `<mark class="mdmap-highlight">${inner}</mark>`;
+            }
+            // Envolvemos cada palabra si hay espacios para resistir saltos de wrapWidth en SVG
+            return inner.replace(/\S+/g, word => `${Z_HS}${word}${Z_HE}`);
+          });
+
+          return txt;
+        }).join('');
+
+        lines[row] = prefix + transformed;
+      }
+
+      return lines.join('\n');
+    }
+
+    function toggleInteractivePill(lineNo, occ, wantChecked) {
+      if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) return false;
+      const line = cm.getLine(lineNo);
+      if (line === undefined) return false;
+
+      const segments = splitInlineProtected(line);
+      let seen = 0;
+      let offset = 0;
+
+      for (const seg of segments) {
+        if (!seg.protected) {
+          PILL_SYNTAX_RE.lastIndex = 0;
+          let m;
+          while ((m = PILL_SYNTAX_RE.exec(seg.text)) !== null) {
+            if (seen === occ) {
+              const fromCh = offset + m.index;
+              const toCh = fromCh + m[0].length;
+              const label = m[2].trim();
+              const replacement = wantChecked ? `{{x:${label}}}` : `{{${label}}}`;
+              cm.replaceRange(replacement, { line: lineNo, ch: fromCh }, { line: lineNo, ch: toCh }, '+interactive');
+              return true;
+            }
+            seen++;
+          }
+        }
+        offset += seg.text.length;
+      }
+      return false;
+    }
+
+    function toggleInteractiveTask(lineNo, wantChecked) {
+      if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) return false;
+      const line = cm.getLine(lineNo);
+      if (line === undefined) return false;
+      const m = line.match(/^([\t ]*(?:[-*+]|\d+\.)\s+)\[([ xX])\]/);
+      if (!m) return false;
+      const fromCh = m[1].length;
+      const toCh = fromCh + 3;
+      const replacement = wantChecked ? '[x]' : '[ ]';
+      if (line.slice(fromCh, toCh).toLowerCase() === replacement) return true;
+      cm.replaceRange(replacement, { line: lineNo, ch: fromCh }, { line: lineNo, ch: toCh }, '+interactive');
+      return true;
+    }
+
+    function handleInteractiveChangeEvent(e) {
+      const cb = e.target;
+      if (!cb || cb.tagName !== 'INPUT' || cb.type !== 'checkbox') return;
+
+      if (cb.dataset.mdmapPill === '1') {
+        const ok = toggleInteractivePill(Number(cb.dataset.line), Number(cb.dataset.occ), cb.checked);
+        if (!ok) cb.checked = !cb.checked;
+      } else if (cb.dataset.mdmapTask === '1') {
+        const ok = toggleInteractiveTask(Number(cb.dataset.line), cb.checked);
+        if (!ok) cb.checked = !cb.checked;
+      }
+    }
+
+    function ensureMindmapShadowStyles(root) {
+      if (!root) return;
+      let style = root.getElementById?.(MM_SHADOW_STYLE_ID);
+      if (!style) {
+        style = document.createElement('style');
+        style.id = MM_SHADOW_STYLE_ID;
+        root.appendChild(style);
+      }
+      style.textContent = `
+        .mm-svg-mark-bg {
+          fill: rgba(250, 204, 21, 0.42);
+          pointer-events: none;
+        }
+        .mm-svg-pill-bg {
+          fill: transparent;
+          stroke: #888888;
+          stroke-width: 1.25;
+          cursor: pointer;
+          pointer-events: all;
+          transition: fill 0.15s ease, stroke 0.15s ease;
+        }
+        .mm-svg-pill-bg.is-checked {
+          fill: #2ea44f;
+          stroke: #2ea44f;
+        }
+        .mm-svg-pill {
+          cursor: pointer;
+          pointer-events: all;
+          user-select: none;
+        }
+        .mm-svg-pill.is-checked {
+          fill: #ffffff !important;
+        }
+        .mm-svg-task-bg {
+          fill: transparent;
+          cursor: pointer;
+          pointer-events: all;
+        }
+        .mm-svg-task {
+          cursor: pointer;
+          pointer-events: all;
+          user-select: none;
+          font-size: 1.08em;
+        }
+        .mm-svg-task.is-checked {
+          fill: #2ea44f !important;
+        }
+        .mm-svg-task:hover,
+        .mm-svg-pill:hover {
+          opacity: 0.82;
+        }
+      `;
+    }
+
+    function bindMindmapSvgEvents(root) {
+      if (!root || root.__mdmapSvgBound) return;
+      root.__mdmapSvgBound = true;
+
+      const findControl = (e) => {
+        const path = e.composedPath ? e.composedPath() : [e.target];
+        for (const el of path) {
+          if (el?.dataset && (el.dataset.mdmapPill === '1' || el.dataset.mdmapTask === '1')) {
+            return el;
+          }
+        }
+        return null;
+      };
+
+      const stopPan = (e) => {
+        if (findControl(e)) e.stopPropagation();
+      };
+      root.addEventListener('pointerdown', stopPan, true);
+      root.addEventListener('mousedown', stopPan, true);
+      root.addEventListener('touchstart', stopPan, { capture: true, passive: true });
+      root.addEventListener('dblclick', (e) => {
+        if (findControl(e)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+
+      root.addEventListener('click', (e) => {
+        const ctrl = findControl(e);
+        if (!ctrl) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (ctrl.dataset.readOnly === '1') return;
+        const lineNo = Number(ctrl.dataset.line);
+        const nextChecked = ctrl.dataset.checked !== '1';
+
+        if (ctrl.dataset.mdmapPill === '1') {
+          const occ = Number(ctrl.dataset.occ);
+          if (toggleInteractivePill(lineNo, occ, nextChecked)) {
+            const selector = `[data-mdmap-pill="1"][data-line="${lineNo}"][data-occ="${occ}"]`;
+            root.querySelectorAll(selector).forEach(el => {
+              el.dataset.checked = nextChecked ? '1' : '0';
+              el.classList.toggle('is-checked', nextChecked);
+            });
+          }
+        } else if (ctrl.dataset.mdmapTask === '1') {
+          if (toggleInteractiveTask(lineNo, nextChecked)) {
+            const selector = `[data-mdmap-task="1"][data-line="${lineNo}"]`;
+            root.querySelectorAll(selector).forEach(el => {
+              el.dataset.checked = nextChecked ? '1' : '0';
+              el.classList.toggle('is-checked', nextChecked);
+              if (el.tagName.toLowerCase() === 'tspan') {
+                el.textContent = nextChecked ? '☑' : '☐';
+              }
+            });
+          }
+        }
+      }, true);
+    }
+
+    function measureTspanBounds(tspanEl) {
+      try {
+        const count = tspanEl.getNumberOfChars();
+        if (!count) return null;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let i = 0; i < count; i++) {
+          const r = tspanEl.getExtentOfChar(i);
+          if (!r || (r.width === 0 && r.height === 0)) continue;
+          if (r.x < minX) minX = r.x;
+          if (r.y < minY) minY = r.y;
+          if (r.x + r.width > maxX) maxX = r.x + r.width;
+          if (r.y + r.height > maxY) maxY = r.y + r.height;
+        }
+        if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY) return null;
+        return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+      } catch {
+        return null;
+      }
+    }
+
+    function paintSvgBackgroundsForText(textEl) {
+      const parentG = textEl.parentNode;
+      if (!parentG) return;
+
+      const targets = textEl.querySelectorAll('tspan.mm-svg-mark, tspan.mm-svg-pill, tspan.mm-svg-task');
+      const existingLayer = parentG.querySelector(':scope > g.mm-svg-bg-layer');
+      if (!targets.length) {
+        if (existingLayer) existingLayer.remove();
+        return;
+      }
+
+      const bgLayer = existingLayer || document.createElementNS(SVG_NS, 'g');
+      bgLayer.setAttribute('class', 'mm-svg-bg-layer');
+      const tf = textEl.getAttribute('transform');
+      if (tf) bgLayer.setAttribute('transform', tf);
+      else bgLayer.removeAttribute('transform');
+      bgLayer.innerHTML = '';
+
+      if (!existingLayer) {
+        parentG.insertBefore(bgLayer, textEl);
+      }
+
+      targets.forEach(ts => {
+        const box = measureTspanBounds(ts);
+        if (!box) return;
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        const isPill = ts.classList.contains('mm-svg-pill');
+        const isTask = ts.classList.contains('mm-svg-task');
+        const padX = isTask ? 4 : (isPill ? 1 : 2);
+        const padY = isTask ? 3 : (isPill ? 2 : 1);
+
+        rect.setAttribute('x', (box.x - padX).toFixed(1));
+        rect.setAttribute('y', (box.y - padY).toFixed(1));
+        rect.setAttribute('width', (box.width + padX * 2).toFixed(1));
+        rect.setAttribute('height', (box.height + padY * 2).toFixed(1));
+        rect.setAttribute('rx', isPill ? String(Math.round((box.height + padY * 2) / 2)) : '3');
+        rect.setAttribute('ry', isPill ? String(Math.round((box.height + padY * 2) / 2)) : '3');
+
+        if (isPill) {
+          const isChecked = ts.dataset.checked === '1';
+          rect.setAttribute('class', 'mm-svg-pill-bg' + (isChecked ? ' is-checked' : ''));
+          rect.dataset.mdmapPill = '1';
+          rect.dataset.line = ts.dataset.line;
+          rect.dataset.occ = ts.dataset.occ;
+          rect.dataset.checked = ts.dataset.checked;
+          rect.dataset.readOnly = ts.dataset.readOnly;
+        } else if (isTask) {
+          rect.setAttribute('class', 'mm-svg-task-bg');
+          rect.dataset.mdmapTask = '1';
+          rect.dataset.line = ts.dataset.line;
+          rect.dataset.checked = ts.dataset.checked;
+          rect.dataset.readOnly = ts.dataset.readOnly;
+        } else {
+          rect.setAttribute('class', 'mm-svg-mark-bg');
+        }
+        bgLayer.appendChild(rect);
+      });
+    }
+
+    function hydrateMindmapInteractive() {
+      const root = mmView.shadowRoot || mmView;
+      if (!root || isHydratingMindmap) return;
+
+      ensureMindmapShadowStyles(root);
+      bindMindmapSvgEvents(root);
+
+      const readOnly = typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE;
+      const tspans = root.querySelectorAll('text > tspan');
+      if (!tspans.length) return;
+
+      isHydratingMindmap = true;
+      try {
+        const touchedTexts = new Set();
+
+        tspans.forEach(tspan => {
+          const raw = tspan.textContent;
+          if (!raw) return;
+          if (!raw.includes(Z_HS) && !raw.includes(Z_PS) && !raw.includes(Z_TS)) return;
+
+          const tokens = parseMindmapTokens(raw);
+          const hasInteractive = tokens.some(t => t.type !== 'text');
+          if (!hasInteractive) return;
+
+          const frag = document.createDocumentFragment();
+          for (const tok of tokens) {
+            if (tok.type === 'text') {
+              frag.appendChild(document.createTextNode(tok.text));
+            } else if (tok.type === 'mark') {
+              const ts = document.createElementNS(SVG_NS, 'tspan');
+              ts.setAttribute('class', 'mm-svg-mark');
+              ts.textContent = tok.text;
+              frag.appendChild(ts);
+            } else if (tok.type === 'pill') {
+              const [lineStr, occStr, chkStr] = decodeCompactPayload(tok.payload).split(':');
+              const isChecked = chkStr === '1';
+              const ts = document.createElementNS(SVG_NS, 'tspan');
+              ts.setAttribute('class', 'mm-svg-pill' + (isChecked ? ' is-checked' : ''));
+              ts.dataset.mdmapPill = '1';
+              ts.dataset.line = lineStr;
+              ts.dataset.occ = occStr;
+              ts.dataset.checked = isChecked ? '1' : '0';
+              ts.dataset.readOnly = readOnly ? '1' : '0';
+              ts.textContent = tok.text;
+              frag.appendChild(ts);
+            } else if (tok.type === 'task') {
+              const [lineStr, chkStr] = decodeCompactPayload(tok.payload).split(':');
+              const isChecked = chkStr === '1';
+              const ts = document.createElementNS(SVG_NS, 'tspan');
+              ts.setAttribute('class', 'mm-svg-task' + (isChecked ? ' is-checked' : ''));
+              ts.dataset.mdmapTask = '1';
+              ts.dataset.line = lineStr;
+              ts.dataset.checked = isChecked ? '1' : '0';
+              ts.dataset.readOnly = readOnly ? '1' : '0';
+              ts.textContent = isChecked ? '☑' : '☐';
+              frag.appendChild(ts);
+            }
+          }
+
+          tspan.textContent = '';
+          tspan.appendChild(frag);
+          if (tspan.parentNode) touchedTexts.add(tspan.parentNode);
+        });
+
+        touchedTexts.forEach(textEl => paintSvgBackgroundsForText(textEl));
+      } finally {
+        isHydratingMindmap = false;
+      }
+    }
+
+    function scheduleMindmapHydrate() {
+      if (mmHydrateRaf) return;
+      mmHydrateRaf = requestAnimationFrame(() => {
+        mmHydrateRaf = null;
+        hydrateMindmapInteractive();
+      });
+    }
+
+    function ensureMindmapInteractiveObserver() {
+      const root = mmView.shadowRoot || mmView;
+      if (!root || mmInteractiveObserver) return;
+      mmInteractiveObserver = new MutationObserver(() => {
+        if (!isHydratingMindmap) scheduleMindmapHydrate();
+      });
+      mmInteractiveObserver.observe(root, { childList: true, subtree: true, characterData: true });
+    }
+
+
+    const knitBodyInteractiveEl = document.getElementById('knit-body');
+    if (knitBodyInteractiveEl) {
+      knitBodyInteractiveEl.addEventListener('change', handleInteractiveChangeEvent);
     }
 
     function extractImagePaths(md) {
@@ -1756,7 +2409,8 @@
     // --- Compilador de Documento Maquetado (Estilo RStudio Knit + KaTeX + DOMPurify + TOC) ---
     // Cambia la cabecera y la primera línea de compileKnitHtml por:
     function compileKnitHtml(rawMd, mode = 'icon') {
-      let cleanMd = cleanAgendaDates(rawMd, mode).replace(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/, '');
+      let cleanMd = transformInteractiveMarkdown(cleanAgendaDates(rawMd, mode), 'knit')
+        .replace(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/, '');
       const mathBlocks = [];
 
       cleanMd = cleanMd.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
@@ -1770,7 +2424,10 @@
         return '@@MATH_BLOCK_' + (mathBlocks.length - 1) + '@@';
       });
 
-      let bodyHtml = DOMPurify.sanitize(marked.parse(cleanMd));
+      let bodyHtml = DOMPurify.sanitize(marked.parse(cleanMd), {
+        ADD_TAGS: ['input', 'label', 'mark'],
+        ADD_ATTR: ['type', 'checked', 'disabled', 'data-mdmap-pill', 'data-mdmap-task', 'data-line', 'data-occ']
+      });
       bodyHtml = bodyHtml.replace(/@@MATH_BLOCK_(\d+)@@/g, (_, idx) => mathBlocks[Number(idx)]);
 
       const tempDiv = document.createElement('div');
@@ -1804,7 +2461,10 @@
         } else {
           if (forceFit || state.autoFit) pendingFit = true;
           if (configChanged) applyMapConfig();
-          mmView.markdown = cleanAgendaDates(md, 'icon');
+          ensureMindmapInteractiveObserver();
+          mmView.markdown = transformInteractiveMarkdown(cleanAgendaDates(md, 'icon'), 'mindmap');
+          requestAnimationFrame(() => hydrateMindmapInteractive());
+          setTimeout(() => hydrateMindmapInteractive(), 180);
           if (forceFit || state.autoFit) {
             requestAnimationFrame(() => mmView.mm?.fit());
           }
@@ -2440,9 +3100,9 @@
     scheduleFoldGutterRefresh(true);
     cm.refresh();
 
-    // --- Alternar entre Mapa Mental y Documento Maquetado (Knit) ---
-    // --- Alternar entre Mapa Mental, Documento Maquetado (Knit) y Tablero Kanban ---
+    // --- Alternar Mapa <-> Knit de forma directa y Tablero Kanban independiente ---
     let viewMode = 'map'; // 'map' | 'knit' | 'board'
+    let lastDocViewMode = 'map'; // 'map' | 'knit'
 
     function setViewerMode(nextMode) {
       if (typeof nextMode === 'boolean') {
@@ -2450,19 +3110,30 @@
       } else if (nextMode === 'map' || nextMode === 'knit' || nextMode === 'board') {
         viewMode = nextMode;
       }
+      if (viewMode === 'map' || viewMode === 'knit') {
+        lastDocViewMode = viewMode;
+      }
       isKnitView = (viewMode === 'knit');
 
       const knitEl = document.getElementById('knit-viewer');
       const boardEl = document.getElementById('board-viewer');
       const btnMode = document.getElementById('btn-view-mode');
+      const btnBoard = document.getElementById('btn-board-mode');
 
       mmView.classList.toggle('hidden', viewMode !== 'map');
       knitEl.classList.toggle('active', viewMode === 'knit');
       if (boardEl) boardEl.classList.toggle('active', viewMode === 'board');
 
-      if (viewMode === 'map') btnMode.textContent = '📄 Vista Doc / Knit';
-      else if (viewMode === 'knit') btnMode.textContent = '📋 Vista Tablero';
-      else btnMode.textContent = '🗺️ Vista Mapa';
+      if (btnMode) {
+        btnMode.classList.toggle('primary', viewMode !== 'board');
+        if (viewMode === 'map') btnMode.textContent = '📄 Vista Doc / Knit';
+        else if (viewMode === 'knit') btnMode.textContent = '🗺️ Vista Mapa';
+        else btnMode.textContent = lastDocViewMode === 'knit' ? '📄 Vista Doc / Knit' : '🗺️ Vista Mapa';
+      }
+      if (btnBoard) {
+        btnBoard.classList.toggle('primary', viewMode === 'board');
+        btnBoard.classList.toggle('active', viewMode === 'board');
+      }
 
       if (viewMode === 'board') {
         renderBoard();
@@ -2472,12 +3143,21 @@
     }
 
     function toggleViewMode() {
-      const order = ['map', 'knit', 'board'];
-      const next = order[(order.indexOf(viewMode) + 1) % order.length];
+      const next = viewMode === 'board'
+        ? lastDocViewMode
+        : (viewMode === 'map' ? 'knit' : 'map');
       setViewerMode(next);
       syncMobileModeButtons();
     }
+    function toggleBoardMode() {
+      setViewerMode(viewMode === 'board' ? lastDocViewMode : 'board');
+      syncMobileModeButtons();
+    }
+
     document.getElementById('btn-view-mode').onclick = toggleViewMode;
+    const btnBoardModeEl = document.getElementById('btn-board-mode');
+    if (btnBoardModeEl) btnBoardModeEl.onclick = toggleBoardMode;
+    
     // --- Motor de Vista Tablero / Kanban ---
     const boardColumnsEl = document.getElementById('board-columns');
     const boardSummaryEl = document.getElementById('board-summary');
@@ -2501,25 +3181,55 @@
       cm.scrollTo(scroll.left, scroll.top);
     }
 
-    function formatCardInlineHtml(rawText) {
+    function formatCardInlineHtml(rawText, lineNo = -1, readOnly = false) {
       const dates = [];
-      const stripped = String(rawText || '').replace(BOARD_DATE_RE, (full, d1, t1, t2Same, d2, t2End) => {
-        let label = d1;
-        if (d2) label = `${d1}${t1 ? ' ' + t1 : ''} → ${d2}${t2End ? ' ' + t2End : ''}`;
-        else if (t1 && t2Same) label = `${d1} ${t1}–${t2Same}`;
-        else if (t1) label = `${d1} ${t1}`;
-        dates.push(label);
-        return '';
-      }).replace(/\s{2,}/g, ' ').trim();
+      const pillsHtml = [];
+      let pillOcc = 0;
 
-      let html = escapeHtml(stripped || rawText);
-      html = html
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<u>$1</u>');
+      const htmlParts = splitInlineProtected(String(rawText || '')).map(seg => {
+        if (seg.protected) {
+          if (/^`[^`\n]+`$/.test(seg.text)) {
+            return `<code>${escapeHtml(seg.text.slice(1, -1))}</code>`;
+          }
+          return escapeHtml(seg.text);
+        }
 
-      return { html, dates };
+        // 1. Extraer fechas @... para los badges del pie de tarjeta
+        let txt = seg.text.replace(BOARD_DATE_RE, (full, d1, t1, t2Same, d2, t2End) => {
+          let label = d1;
+          if (d2) label = `${d1}${t1 ? ' ' + t1 : ''} → ${d2}${t2End ? ' ' + t2End : ''}`;
+          else if (t1 && t2Same) label = `${d1} ${t1}–${t2Same}`;
+          else if (t1) label = `${d1} ${t1}`;
+          dates.push(label);
+          return '';
+        });
+
+        // 2. Reservar Pills {{Palabra}} / {{x:Palabra}} antes de escapar HTML
+        txt = txt.replace(PILL_SYNTAX_RE, (_, flag, rawLabel) => {
+          const occ = pillOcc++;
+          const checked = Boolean(flag);
+          const label = rawLabel.trim();
+          const idx = pillsHtml.length;
+          const canEdit = !readOnly && lineNo >= 0;
+          pillsHtml.push(
+            `<label class="pill-check"><input type="checkbox" data-mdmap-pill="1" data-line="${lineNo}" data-occ="${occ}"${checked ? ' checked' : ''}${canEdit ? '' : ' disabled'}><span>${escapeHtml(label)}</span></label>`
+          );
+          return `@@BOARD_PILL_${idx}@@`;
+        });
+
+        // 3. Escapar y aplicar subrayado ==texto== y formato Markdown básico
+        let h = escapeHtml(txt);
+        h = h
+          .replace(HIGHLIGHT_SYNTAX_RE, '<mark class="mdmap-highlight">$1</mark>')
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+          .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<u>$1</u>');
+
+        return h.replace(/@@BOARD_PILL_(\d+)@@/g, (_, idx) => pillsHtml[Number(idx)] || '');
+      });
+
+      const html = htmlParts.join('').replace(/\s{2,}/g, ' ').trim();
+      return { html: html || escapeHtml(rawText), dates };
     }
 
     function parseMarkdownBoard(text) {
@@ -2615,7 +3325,7 @@
           const subLines = [];
           for (let s = row + 1; s <= cardEnd; s++) {
             const st = lines[s].trim().replace(/^(?:[-*+]|\d+\.)\s+/, '');
-            if (st) subLines.push(st);
+            if (st) subLines.push({ line: s, text: st });
           }
 
           cards.push({
@@ -2797,8 +3507,7 @@
           const cardEl = document.createElement('article');
           cardEl.className = `board-card${card.done ? ' done' : ''}`;
           cardEl.draggable = !readOnly;
-
-          const { html: titleHtml, dates } = formatCardInlineHtml(card.rawTitle);
+          const { html: titleHtml, dates } = formatCardInlineHtml(card.rawTitle, card.startLine, readOnly);
           const subsPreview = card.subLines.slice(0, 3);
           const subsMore = card.subLines.length - subsPreview.length;
 
@@ -2823,7 +3532,8 @@
             ul.className = 'board-card-subs';
             subsPreview.forEach(s => {
               const li = document.createElement('li');
-              li.textContent = s;
+              const subFmt = formatCardInlineHtml(s.text, s.line, readOnly);
+              li.innerHTML = subFmt.html;
               ul.appendChild(li);
             });
             if (subsMore > 0) {
@@ -2889,6 +3599,10 @@
 
           if (!readOnly) {
             cardEl.addEventListener('dragstart', (e) => {
+              if (e.target?.closest?.('.pill-check, input')) {
+                e.preventDefault();
+                return;
+              }              
               draggedBoardCard = { startLine: card.startLine, endLine: card.endLine };
               cardEl.classList.add('dragging');
               e.dataTransfer.effectAllowed = 'move';
@@ -2995,22 +3709,25 @@
     };
 
     cm.on('changes', scheduleBoardRender);
+    if (boardColumnsEl) {
+      boardColumnsEl.addEventListener('change', handleInteractiveChangeEvent);
+    }
 
     document.getElementById('nav-view').onclick = () => {
       if (window.innerWidth <= 768) {
-        setMobileMode(isKnitView ? 'map' : 'knit');
+        setMobileMode(viewMode === 'knit' ? 'map' : 'knit');
       } else {
         toggleViewMode();
       }
     };
 
-    // --- Selector Segmentado de 3 Vías (Móvil) ---
+    // --- Selector Segmentado de 4 Vías (Móvil) ---
     const mobileModeBtns = document.querySelectorAll('#mobile-mode-switch button');
 
     function syncMobileModeButtons() {
       let currentMode = 'editor';
       if (centerStage.dataset.mobileView === 'viewer') {
-        currentMode = isKnitView ? 'knit' : 'map';
+        currentMode = viewMode;
       }
       mobileModeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === currentMode));
     }
@@ -3021,12 +3738,13 @@
         setTimeout(() => cm.refresh(), 50);
       } else {
         centerStage.dataset.mobileView = 'viewer';
-        const wantKnit = mode === 'knit';
-        if (isKnitView !== wantKnit) {
-          setViewerMode(wantKnit);
+        if (viewMode !== mode) {
+          setViewerMode(mode);
+        } else if (mode === 'board') {
+          renderBoard();
         } else {
           renderPreview(true, false);
-          setTimeout(() => { if (!isKnitView) mmView.mm?.fit(); else updateKnitPreview(); }, 60);
+          setTimeout(() => { if (viewMode === 'map') mmView.mm?.fit(); else updateKnitPreview(); }, 60);
         }
       }
       syncMobileModeButtons();
@@ -3035,6 +3753,7 @@
     mobileModeBtns.forEach(btn => {
       btn.onclick = () => setMobileMode(btn.dataset.mode);
     });
+
 
     // --- Gestión de Archivos y Árbol Lateral ---
     async function refreshSidebarMetadata() {
@@ -3056,7 +3775,9 @@
     async function loadFileList(selectFile = currentFile) {
       await refreshSidebarMetadata();
       const exists = allFiles.some(f => f.path === selectFile);
-      const target = exists ? selectFile : (allFiles[0]?.path || 'doc.md');
+      const target = exists
+        ? selectFile
+        : (allFiles.find(f => f.path === 'guia-mdmap.md')?.path || allFiles[0]?.path || 'guia-mdmap.md');
       await loadDocument(target, true);
       renderSidebar();
     }
@@ -3381,7 +4102,7 @@
       }
       if (!confirm(`¿Seguro que quieres eliminar "${currentFile}"?`)) return;
       await fetch(`/api/content?file=${encodeURIComponent(currentFile)}`, { method: 'DELETE' });
-      await loadFileList('doc.md');
+      await loadFileList('guia-mdmap.md');
     };
 
     // --- Imágenes Locales ---
@@ -3751,32 +4472,34 @@
     const cmdResults = document.getElementById('cmd-results');
 
     const commands = [
-      { name: '🔍 Buscar y Reemplazar en la nota', action: () => openFindBar(false) },
-      { name: '🗺️ Abrir Mapa de Archivos (Índice Dinámico)', action: () => openIndexMap() },
-      { name: '✏️ Ir al Editor (Móvil)', action: () => setMobileMode('editor') },
-      { name: '🗺️ Ver Mapa Mental', action: () => window.innerWidth <= 768 ? setMobileMode('map') : setViewerMode(false) },
-      { name: '📄 Ver Documento Knit', action: () => window.innerWidth <= 768 ? setMobileMode('knit') : setViewerMode(true) },
-      { name: '⊡ Encajar Mapa en Pantalla', action: () => mmView.mm?.fit() },
-      { name: '⊞ Desplegar todo el mapa', action: () => document.getElementById('btn-expand-all').click() },
-      { name: '⊟ Plegar todo el mapa', action: () => document.getElementById('btn-fold-all').click() },
-      { name: '📋 Cambiar a Vista Tablero / Kanban', action: () => { setViewerMode('board'); syncMobileModeButtons(); } },
-      { name: '🧱 Insertar columnas Kanban (Pendiente / En curso / Hecho)', action: () => insertKanbanTemplate() },
-      { name: '↔️ Layout: Two-sided (Bilateral)', action: () => { document.getElementById('mm-layout').value = 'two-sided'; state.layout = 'two-sided'; render(true, true); } },
-      { name: '🏛️ Layout: Org-chart (Jerárquico)', action: () => { document.getElementById('mm-layout').value = 'org-chart'; state.layout = 'org-chart'; render(true, true); } },
-      { name: '🃏 Tema: Cards', action: () => { document.getElementById('mm-theme').value = 'cards'; state.theme = 'cards'; render(true, true); } },
-      { name: '🎨 Alternar Color Sólido por Rama', action: () => toggleSolidColor() },
-      { name: '📏 Configurar Ancho de Texto (wrapWidth)', action: () => promptWrapText() },
-      { name: '🌓 Cambiar Tema Oscuro / Claro', action: () => toggleTheme() },
-      { name: '📐 Plegar / Desplegar sección actual (Alt+Q)', action: () => toggleFoldAtLine(cm.getCursor().line) },
-      { name: '📦 Plegar todos los bloques principales (##)', action: () => foldAllLevel2Headings() },
-      { name: '📂 Desplegar todo el documento', action: () => unfoldAllSections() },
-      { name: '➕ Crear Nueva Nota Markdown', action: () => document.getElementById('btn-new-file').click() },
-      { name: '✏️ Renombrar Nota Actual', action: () => document.getElementById('btn-rename-file').click() },
-      { name: '⬇️ Exportar Mapa a SVG', action: () => document.getElementById('export-svg').click() },
-      { name: '⬇️ Exportar Mapa a PNG', action: () => document.getElementById('export-png').click() },
-      { name: '⬇️ Exportar Mapa Interactivo a HTML', action: () => document.getElementById('export-html').click() },
-      { name: '⬇️ Exportar Documento HTML Estilo RStudio Knit', action: () => document.getElementById('export-knit').click() },
-      { name: '⬇️ Exportar Documento a PDF Estilo LaTeX', action: () => document.getElementById('export-pdf').click() }
+      // Vistas y Navegación
+      { group: 'Vistas', name: '🗺️ Vista Mapa Mental', action: () => window.innerWidth <= 768 ? setMobileMode('map') : setViewerMode('map') },
+      { group: 'Vistas', name: '📄 Vista Documento (Knit)', action: () => window.innerWidth <= 768 ? setMobileMode('knit') : setViewerMode('knit') },
+      { group: 'Vistas', name: '📋 Vista Tablero / Kanban', action: () => window.innerWidth <= 768 ? setMobileMode('board') : toggleBoardMode() },
+      { group: 'Vistas', name: '🗂️ Abrir Mapa de Archivos (Índice)', action: () => openIndexMap() },
+      { group: 'Vistas', name: '▶ Iniciar Presentación paso a paso', action: () => startPresentation() },
+      { group: 'Vistas', name: '⊡ Encajar Mapa en Pantalla', action: () => mmView.mm?.fit() },
+      { group: 'Vistas', name: '⊞ Desplegar todo el mapa', action: () => document.getElementById('btn-expand-all').click() },
+      { group: 'Vistas', name: '⊟ Plegar todo el mapa', action: () => document.getElementById('btn-fold-all').click() },
+
+      // Editor
+      { group: 'Editor', name: '🔍 Buscar y Reemplazar en la nota', action: () => openFindBar(false) },
+      { group: 'Editor', name: '📐 Plegar / Desplegar sección actual (Alt+Q)', action: () => toggleFoldAtLine(cm.getCursor().line) },
+      { group: 'Editor', name: '📦 Plegar bloques principales ## (Shift+Alt+Q)', action: () => foldAllLevel2Headings() },
+      { group: 'Editor', name: '📂 Desplegar todo el documento', action: () => unfoldAllSections() },
+      { group: 'Editor', name: '🧱 Insertar plantilla Kanban (Pendiente / En curso / Hecho)', action: () => insertKanbanTemplate() },
+
+      // Archivo y Tema
+      { group: 'Archivo', name: '➕ Crear nueva nota', action: () => document.getElementById('btn-new-file').click() },
+      { group: 'Archivo', name: '✏️ Renombrar nota actual', action: () => document.getElementById('btn-rename-file').click() },
+      { group: 'Archivo', name: '🌓 Cambiar Tema Oscuro / Claro', action: () => toggleTheme() },
+
+      // Exportar
+      { group: 'Exportar', name: '⬇️ Exportar PDF (LaTeX)', action: () => document.getElementById('export-pdf').click() },
+      { group: 'Exportar', name: '⬇️ Exportar Documento HTML (Knit)', action: () => document.getElementById('export-knit').click() },
+      { group: 'Exportar', name: '⬇️ Exportar Mapa Interactivo HTML', action: () => document.getElementById('export-html').click() },
+      { group: 'Exportar', name: '⬇️ Exportar Mapa a SVG', action: () => document.getElementById('export-svg').click() },
+      { group: 'Exportar', name: '⬇️ Exportar Mapa a PNG', action: () => document.getElementById('export-png').click() }
     ];
 
     function openCommandPalette() {
@@ -3793,29 +4516,36 @@
     document.getElementById('nav-cmd').onclick = openCommandPalette;
 
     function renderCommandList(query) {
-      const q = query.toLowerCase();
-      const matchedCmds = commands.filter(c => c.name.toLowerCase().includes(q));
-      const matchedFiles = allFiles.filter(f => f.path.toLowerCase().includes(q));
+      const q = query.trim().toLowerCase();
+      const matchedCmds = commands.filter(c =>
+        c.name.toLowerCase().includes(q) || c.group.toLowerCase().includes(q)
+      );
+
+      if (!matchedCmds.length) {
+        cmdResults.innerHTML = '<div style="padding:12px;color:var(--text-muted)">Sin coincidencias</div>';
+        return;
+      }
 
       let html = '';
+      let lastGroup = '';
       matchedCmds.forEach((c, idx) => {
-        html += `<div class="cmd-item" data-type="cmd" data-idx="${idx}"><span>${escapeHtml(c.name)}</span><small>Comando</small></div>`;
+        if (c.group !== lastGroup) {
+          lastGroup = c.group;
+          html += `<div class="cmd-group-header">${escapeHtml(c.group)}</div>`;
+        }
+        html += `<div class="cmd-item" data-idx="${idx}"><span>${escapeHtml(c.name)}</span></div>`;
       });
-      matchedFiles.forEach(f => {
-        const safePath = escapeHtml(f.path);
-        html += `<div class="cmd-item" data-type="file" data-path="${safePath}"><span>📄 ${safePath}</span><small>Abrir nota</small></div>`;
-      });
-      cmdResults.innerHTML = html || '<div style="padding:12px;color:var(--text-muted)">Sin resultados</div>';
+      cmdResults.innerHTML = html;
 
       cmdResults.querySelectorAll('.cmd-item').forEach(el => {
         el.onclick = () => {
           closeCommandPalette();
-          if (el.dataset.type === 'cmd') matchedCmds[el.dataset.idx].action();
-          else loadDocument(el.dataset.path, true);
+          matchedCmds[Number(el.dataset.idx)].action();
         };
       });
     }
     cmdInput.oninput = () => renderCommandList(cmdInput.value);
+
 
     // --- Gestos Táctiles Móviles (Swipe Lateral y Pull-Down) ---
     let touchStartX = 0, touchStartY = 0;
@@ -4322,14 +5052,75 @@ ${safeMd}
     const presControls = document.getElementById('pres-controls');
     const presIndicator = document.getElementById('pres-indicator');
     const presBtnFocus = document.getElementById('pres-focus');
+    const presFocusLevelSelect = document.getElementById('pres-focus-level');
     const presBtnPrev = document.getElementById('pres-prev');
     const presBtnNext = document.getElementById('pres-next');
 
+    const PRES_DIM_MARKER = '\u200B\u2063';
+
     let isPresenting = false;
     let presFocus = true;
+    let presFocusLevel = '2'; // '2' | '3' | '4' | 'exact'
     let presStep = 1;
     let presItems = [];
     let presFrontmatter = '';
+    let presPrevMobileView = null;
+    let presPrevViewMode = null;
+    let presDimObserver = null;
+    let presDimTimers = [];
+
+    function clearPresentationDimTimers() {
+      presDimTimers.forEach(t => clearTimeout(t));
+      presDimTimers = [];
+    }
+
+    function applyPresentationFocusDimming() {
+      const root = mmView.shadowRoot || mmView;
+      if (!root) return;
+
+      const nodes = root.querySelectorAll('g[data-path], g.markmap-node');
+      const links = root.querySelectorAll('path.markmap-link, path[data-path]');
+      const dimmedPaths = new Set();
+
+      nodes.forEach(g => {
+        g.style.opacity = '';
+        g.style.filter = '';
+        if (!isPresenting || !presFocus) return;
+
+        const labelEl = g.querySelector(':scope > foreignObject, :scope > text') || g;
+        if (labelEl.textContent && labelEl.textContent.includes(PRES_DIM_MARKER)) {
+          g.style.opacity = '0.26';
+          g.style.filter = 'grayscale(100%)';
+          const p = g.getAttribute('data-path');
+          if (p) dimmedPaths.add(p);
+        }
+      });
+
+      links.forEach(pathEl => {
+        pathEl.style.opacity = '';
+        pathEl.style.filter = '';
+        if (!isPresenting || !presFocus) return;
+        const p = pathEl.getAttribute('data-path');
+        if (p && dimmedPaths.has(p)) {
+          pathEl.style.opacity = '0.22';
+          pathEl.style.filter = 'grayscale(100%)';
+        }
+      });
+    }
+
+    function ensurePresentationDimObserver() {
+      const root = mmView.shadowRoot || mmView;
+      if (!root || presDimObserver) return;
+      presDimObserver = new MutationObserver(() => {
+        if (isPresenting) applyPresentationFocusDimming();
+      });
+      presDimObserver.observe(root, { childList: true, subtree: true });
+    }
+
+    function extractFrontmatterFocusLevel(fm) {
+      const m = String(fm || '').match(/^\s*focusLevel\s*:\s*(2|3|4|exact)\s*$/mi);
+      return m ? m[1].toLowerCase() : null;
+    }
 
     function parseMarkdownSteps(md) {
       let body = md;
@@ -4339,17 +5130,46 @@ ${safeMd}
         fm = fmMatch[1];
         body = md.slice(fm.length);
       }
+
       const lines = body.split(/\r?\n/);
       const items = [];
+      const stack = [];
+      let lastHeadingDepth = 1;
+      let listIndentStack = [];
+
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed) continue;
-        if (/^(#{1,6}\s+|[-*+]\s+|\d+\.\s+)/.test(trimmed) || items.length === 0) {
-          items.push({
-            text: line,
-            isH1: /^#\s+/.test(trimmed),
-            isH2: /^##\s+/.test(trimmed)
-          });
+
+        const hMatch = trimmed.match(/^(#{1,6})\s+/);
+        const listMatch = !hMatch ? line.match(/^([\t ]*)(?:[-*+]|\d+\.)\s+/) : null;
+
+        if (hMatch || listMatch || items.length === 0) {
+          let depth = 1;
+          if (hMatch) {
+            depth = hMatch[1].length;
+            lastHeadingDepth = depth;
+            listIndentStack = [];
+          } else if (listMatch) {
+            const cols = listMatch[1].replace(/\t/g, '  ').length;
+            while (listIndentStack.length && listIndentStack[listIndentStack.length - 1].cols >= cols) {
+              listIndentStack.pop();
+            }
+            depth = listIndentStack.length
+              ? listIndentStack[listIndentStack.length - 1].depth + 1
+              : lastHeadingDepth + 1;
+            listIndentStack.push({ cols, depth });
+          } else {
+            depth = lastHeadingDepth + 1;
+          }
+
+          while (stack.length && stack[stack.length - 1].depth >= depth) {
+            stack.pop();
+          }
+          const parentIdx = stack.length ? stack[stack.length - 1].idx : -1;
+          const idx = items.length;
+          items.push({ text: line, depth, parentIdx });
+          stack.push({ idx, depth });
         } else {
           items[items.length - 1].text += '\n' + line;
         }
@@ -4359,59 +5179,131 @@ ${safeMd}
 
     function renderPresentationStep() {
       const slice = presItems.slice(0, presStep);
-      let lastH2Idx = -1;
-      for (let i = slice.length - 1; i >= 0; i--) {
-        if (slice[i].isH2) { lastH2Idx = i; break; }
-      }
+      const currIdx = slice.length - 1;
 
       const visibleTexts = [];
-      slice.forEach((item, idx) => {
-        if (!presFocus || lastH2Idx === -1 || idx >= lastH2Idx) {
-          visibleTexts.push(item.text);
-        } else if (item.isH1) {
-          visibleTexts.push(item.text);
-        } else if (item.isH2) {
-          const headingOnly = item.text.split(/\r?\n/)[0];
-          visibleTexts.push(
-            headingOnly.replace(
-              /^(\s*##\s+)(.*)$/,
-              '$1<span style="opacity:0.35;filter:grayscale(100%);">$2</span>'
-            )
-          );
-        }
-      });
+      if (!presFocus || currIdx < 0) {
+        slice.forEach(item => visibleTexts.push(item.text));
+      } else {
+        const currItem = slice[currIdx];
+        const targetDepth = presFocusLevel === 'exact'
+          ? Math.max(2, currItem.depth - 1)
+          : Number(presFocusLevel);
 
+        let anchorIdx = currIdx;
+        while (anchorIdx >= 0 && slice[anchorIdx].depth > targetDepth) {
+          const p = slice[anchorIdx].parentIdx;
+          if (p < 0) break;
+          anchorIdx = p;
+        }
+
+        if (anchorIdx < 0 || slice[anchorIdx].depth < 2) {
+          slice.forEach(item => visibleTexts.push(item.text));
+        } else {
+          const ancestorsOfAnchor = new Set([-1]);
+          let walk = slice[anchorIdx].parentIdx;
+          while (walk >= 0) {
+            ancestorsOfAnchor.add(walk);
+            walk = slice[walk].parentIdx;
+          }
+
+          const isDescendantOfAnchor = (idx) => {
+            let p = slice[idx].parentIdx;
+            while (p >= 0) {
+              if (p === anchorIdx) return true;
+              p = slice[p].parentIdx;
+            }
+            return false;
+          };
+
+          slice.forEach((item, idx) => {
+            if (idx === anchorIdx || ancestorsOfAnchor.has(idx) || isDescendantOfAnchor(idx)) {
+              visibleTexts.push(item.text);
+            } else if (ancestorsOfAnchor.has(item.parentIdx)) {
+              const firstLine = item.text.split(/\r?\n/)[0];
+              visibleTexts.push(firstLine + PRES_DIM_MARKER);
+            }
+          });
+        }
+      }
+
+      ensurePresentationDimObserver();
       mmView.markdown = presFrontmatter + visibleTexts.join('\n');
-      setTimeout(() => mmView.mm?.fit(), 140);
+
+      clearPresentationDimTimers();
+      requestAnimationFrame(() => applyPresentationFocusDimming());
+      presDimTimers.push(
+        setTimeout(() => {
+          applyPresentationFocusDimming();
+          mmView.mm?.fit();
+        }, 140),
+        setTimeout(() => {
+          applyPresentationFocusDimming();
+          mmView.mm?.fit();
+        }, 320)
+      );
 
       presIndicator.textContent = `${presStep} / ${presItems.length}`;
       presBtnPrev.disabled = presStep <= 1;
       presBtnNext.disabled = presStep >= presItems.length;
       presBtnFocus.textContent = `Modo foco: ${presFocus ? 'ON' : 'OFF'}`;
       presBtnFocus.classList.toggle('active', presFocus);
+      if (presFocusLevelSelect) {
+        presFocusLevelSelect.value = presFocusLevel;
+        presFocusLevelSelect.classList.toggle('hidden', !presFocus);
+      }
     }
 
     function startPresentation() {
       const { fm, items } = parseMarkdownSteps(cleanAgendaDates(cm.getValue(), 'icon'));
       if (!items.length) return alert('La nota está vacía.');
+
+      const docFocusLevel = extractFrontmatterFocusLevel(fm);
+      presFocusLevel = docFocusLevel || '2';
+
+      presPrevMobileView = centerStage.dataset.mobileView || 'editor';
+      presPrevViewMode = viewMode;
       presFrontmatter = fm;
       presItems = items;
       presStep = 1;
       isPresenting = true;
 
-      if (isKnitView) setViewerMode(false);
+      if (viewMode !== 'map') setViewerMode('map');
+      centerStage.dataset.mobileView = 'viewer';
       closeMobileDrawers();
       document.body.classList.add('presentation-mode');
       presControls.classList.remove('hidden');
-      renderPresentationStep();
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (isPresenting) renderPresentationStep();
+        });
+      });
     }
 
     function stopPresentation() {
       if (!isPresenting) return;
       isPresenting = false;
+      clearPresentationDimTimers();
+      if (presDimObserver) {
+        presDimObserver.disconnect();
+        presDimObserver = null;
+      }
       document.body.classList.remove('presentation-mode');
       presControls.classList.add('hidden');
-      render(true, false);
+      applyPresentationFocusDimming();
+
+      if (presPrevMobileView) {
+        centerStage.dataset.mobileView = presPrevMobileView;
+        presPrevMobileView = null;
+      }
+      if (presPrevViewMode && presPrevViewMode !== 'map') {
+        setViewerMode(presPrevViewMode);
+      } else {
+        render(true, false);
+      }
+      presPrevViewMode = null;
+      syncMobileModeButtons();
     }
 
     document.getElementById('btn-present-live').onclick = startPresentation;
@@ -4419,6 +5311,12 @@ ${safeMd}
     presBtnPrev.onclick = () => { if (presStep > 1) { presStep--; renderPresentationStep(); } };
     presBtnNext.onclick = () => { if (presStep < presItems.length) { presStep++; renderPresentationStep(); } };
     presBtnFocus.onclick = () => { presFocus = !presFocus; renderPresentationStep(); };
+    if (presFocusLevelSelect) {
+      presFocusLevelSelect.onchange = () => {
+        presFocusLevel = presFocusLevelSelect.value;
+        if (isPresenting) renderPresentationStep();
+      };
+    }
     document.getElementById('pres-fit').onclick = () => mmView.mm?.fit();
 
     document.addEventListener('keydown', (e) => {
@@ -4438,6 +5336,7 @@ ${safeMd}
         stopPresentation();
       }
     });
+
 
     // --- Exportar Presentación HTML autónoma con Modo Foco y Zoom ---
     // --- Exportar Presentación HTML autónoma (Markmap v1 + Modo Foco) ---
@@ -5101,7 +6000,7 @@ ${safeMd}
     if (await initAccount()) {
       applyMapConfig();
       const urlFile = new URLSearchParams(window.location.search).get('file');
-      await loadFileList(urlFile || 'doc.md');
+      await loadFileList(urlFile || 'guia-mdmap.md');
       if (urlFile) history.replaceState(null, '', window.location.pathname);
       await refreshImageList();
     }

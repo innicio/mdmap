@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mdmap-pwa-v42';
+const CACHE_NAME = 'mdmap-pwa-v50';
 
 // Solo assets públicos y estáticos (nunca '/', '/index.html' ni '/images/')
 const PRECACHE_ASSETS = [
@@ -114,8 +114,8 @@ self.addEventListener('push', (event) => {
       body: data.body,
       tag: data.tag || 'mdmap-agenda',
       renotify: true,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      icon: '/api/pwa-icon?size=192',
+      badge: '/api/pwa-icon?size=192',
       actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : [],
       data: {
         file: data.file || '',
@@ -156,7 +156,7 @@ self.addEventListener('notificationclick', (event) => {
           self.registration.showNotification('mdmap · Acción no aplicada', {
             body: 'No se pudo conectar con el servidor. Abre la nota para actualizarla.',
             tag: 'mdmap-action-error',
-            icon: '/icon-192.png'
+            icon: '/api/pwa-icon?size=192'
           })
         )
     );

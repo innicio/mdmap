@@ -300,43 +300,50 @@ const saludo = "Hola mdmap @2026";
 }
 
 function buildDirectoryIndexMarkdown(baseDir, currentDir = baseDir, depth = 1) {
-  const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+  let entries;
+  try {
+    entries = fs.readdirSync(currentDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
   const dirs = entries
     .filter(e => e.isDirectory() && !e.name.startsWith('.'))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
   const files = entries
-    .filter(e => e.isFile() && e.name.endsWith('.md'))
+    .filter(e => e.isFile() && /\.md$/i.test(e.name) && !e.name.startsWith('.'))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
   const lines = [];
+  // Hasta depth 6, el contenedor padre es un encabezado (#..######):
+  // los archivos van SIN sangría para no activar bloques de código (4 espacios).
+  // A partir de depth 7, el padre es una viñeta "- 📁" y se anidan con 2 espacios por nivel.
+  const itemIndent = depth <= 6 ? '' : '  '.repeat(depth - 6);
 
   for (const f of files) {
-    const rel = path.relative(baseDir, path.join(currentDir, f.name)).replace(/\\/g, '/');
-    const label = f.name.replace(/\.md$/i, '');
-    const link = `[${label}](?file=${encodeURIComponent(rel)})`;
-    if (depth === 1) {
-      lines.push(`## 📄 ${link}`);
-    } else {
-      const indent = '  '.repeat(Math.max(0, depth - 2));
-      lines.push(`${indent}- 📄 ${link}`);
-    }
+    const rel = path.relative(baseDir, path.join(currentDir, f.name)).split(path.sep).join('/');
+    const label = f.name.replace(/\.md$/i, '').replace(/([\[\]])/g, '\\$1');
+    lines.push(`${itemIndent}- 📄 [${label}](?file=${encodeURIComponent(rel)})`);
   }
 
   for (const d of dirs) {
     const subDir = path.join(currentDir, d.name);
-    if (depth <= 4) {
+    const subLines = buildDirectoryIndexMarkdown(baseDir, subDir, depth + 1);
+    if (!subLines.length) continue;
+
+    if (depth <= 5) {
       const hashes = '#'.repeat(depth + 1);
       lines.push(`${hashes} 📁 ${d.name}`);
     } else {
-      const indent = '  '.repeat(depth - 2);
-      lines.push(`${indent}- 📁 **${d.name}**`);
+      lines.push(`${itemIndent}- 📁 **${d.name}**`);
     }
-    const subLines = buildDirectoryIndexMarkdown(baseDir, subDir, depth + 1);
-    if (subLines.length) lines.push(...subLines);
+    lines.push(...subLines);
   }
 
   return lines;
 }
+
 
 app.get('/api/index-map', auth.requireAuth, (req, res) => {
   try {
