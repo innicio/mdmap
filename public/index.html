@@ -658,16 +658,98 @@
       .cm-foldgutter { display: none; }
     }
 
-        /* --- Subrayado ==texto==, Botones Pill y Checkboxes Interactivos (Knit) --- */
+ 
+    /* --- Subrayado ==texto== con paleta de colores y color por defecto, Botones Pill y Checkboxes Interactivos (Knit) --- */
     .mdmap-highlight {
-      background: rgba(250, 204, 21, 0.34);
+      background: var(--hl-bg, var(--hl-default-dark, rgba(250, 204, 21, 0.36)));
       color: inherit;
       padding: 0 4px;
       border-radius: 4px;
     }
     body.theme-light .mdmap-highlight {
-      background: rgba(253, 224, 71, 0.58);
+      background: var(--hl-bg-light, var(--hl-default-light, rgba(253, 224, 71, 0.58)));
     }
+
+    .mdmap-highlight[data-hl="amarillo"] {
+      --hl-bg: rgba(250, 204, 21, 0.36);
+      --hl-bg-light: rgba(253, 224, 71, 0.58);
+      --hl-bg-print: #fef08a;
+    }
+    .mdmap-highlight[data-hl="verde"] {
+      --hl-bg: rgba(74, 222, 128, 0.30);
+      --hl-bg-light: rgba(134, 239, 172, 0.55);
+      --hl-bg-print: #bbf7d0;
+    }
+    .mdmap-highlight[data-hl="azul"] {
+      --hl-bg: rgba(96, 165, 250, 0.32);
+      --hl-bg-light: rgba(147, 197, 253, 0.55);
+      --hl-bg-print: #bfdbfe;
+    }
+    .mdmap-highlight[data-hl="rosa"] {
+      --hl-bg: rgba(244, 114, 182, 0.32);
+      --hl-bg-light: rgba(249, 168, 212, 0.55);
+      --hl-bg-print: #fbcfe8;
+    }
+    .mdmap-highlight[data-hl="naranja"] {
+      --hl-bg: rgba(251, 146, 60, 0.34);
+      --hl-bg-light: rgba(253, 186, 116, 0.58);
+      --hl-bg-print: #fed7aa;
+    }
+    .mdmap-highlight[data-hl="morado"] {
+      --hl-bg: rgba(167, 139, 250, 0.34);
+      --hl-bg-light: rgba(196, 181, 253, 0.58);
+      --hl-bg-print: #ddd6fe;
+    }
+    .mdmap-highlight[data-hl="rojo"] {
+      --hl-bg: rgba(248, 113, 113, 0.34);
+      --hl-bg-light: rgba(252, 165, 165, 0.56);
+      --hl-bg-print: #fecaca;
+    }
+    .mdmap-highlight[data-hl="gris"] {
+      --hl-bg: rgba(148, 163, 184, 0.34);
+      --hl-bg-light: rgba(203, 213, 225, 0.62);
+      --hl-bg-print: #e2e8f0;
+    }
+
+    /* Selector de color de subrayado en el panel lateral derecho */
+    .hl-swatches {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .hl-swatch {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .hl-swatch:hover { transform: scale(1.1); }
+    .hl-swatch.active {
+      border-color: var(--text-normal);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .hl-custom-picker {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .hl-info-text {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.35;
+      margin-top: 3px;
+    }
+    
 
     .pill-check {
       display: inline-flex;
@@ -720,6 +802,8 @@
       overflow-x: auto; white-space: nowrap; z-index: 10;
       scrollbar-width: none;
       -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x;
     }
     #keyboard-toolbar::-webkit-scrollbar { display: none; }
     #keyboard-toolbar.hidden { display: none !important; }
@@ -2372,6 +2456,15 @@
         <div id="attachments-drawer"></div>
       </div>
 
+      <div class="meta-section">
+        <h4>Subrayado (==texto==)</h4>
+        <div id="hl-swatches" class="hl-swatches"></div>
+        <div class="btn-row" style="margin-top:6px;">
+          <button type="button" id="btn-hl-set-note" title="Guardar este color en el frontmatter de la nota actual">Fijar en nota</button>
+          <button type="button" id="btn-hl-clear-note" title="Quitar highlightColor de la nota y volver al global">Usar global</button>
+        </div>
+        <div id="hl-info-text" class="hl-info-text"></div>
+      </div>
 
       <div class="meta-section">
         <h4>Acciones y Exportación</h4>
@@ -2677,6 +2770,263 @@
     const Z_TE = '\u200C\u2062\u2064\u200C';
     const Z_LS = '\u200C\u2064\u2060\u200C';
     const Z_LE = '\u200C\u2064\u2064\u200C';
+    const Z_HSEP = '\u200C\u2060\u2062\u200C';
+
+    const HL_DEFAULT_STORAGE_KEY = 'mdmap_hl_default_color';
+    const HIGHLIGHT_PALETTE = {
+      amarillo: { label: 'Amarillo', swatch: '#facc15', dark: 'rgba(250, 204, 21, 0.36)', light: 'rgba(253, 224, 71, 0.58)', svg: 'rgba(250, 204, 21, 0.42)', print: '#fef08a' },
+      verde:    { label: 'Verde',    swatch: '#4ade80', dark: 'rgba(74, 222, 128, 0.30)', light: 'rgba(134, 239, 172, 0.55)', svg: 'rgba(74, 222, 128, 0.38)', print: '#bbf7d0' },
+      azul:     { label: 'Azul',     swatch: '#60a5fa', dark: 'rgba(96, 165, 250, 0.32)', light: 'rgba(147, 197, 253, 0.55)', svg: 'rgba(96, 165, 250, 0.40)', print: '#bfdbfe' },
+      rosa:     { label: 'Rosa',     swatch: '#f472b6', dark: 'rgba(244, 114, 182, 0.32)', light: 'rgba(249, 168, 212, 0.55)', svg: 'rgba(244, 114, 182, 0.40)', print: '#fbcfe8' },
+      naranja:  { label: 'Naranja',  swatch: '#fb923c', dark: 'rgba(251, 146, 60, 0.34)', light: 'rgba(253, 186, 116, 0.58)', svg: 'rgba(251, 146, 60, 0.42)', print: '#fed7aa' },
+      morado:   { label: 'Morado',   swatch: '#a78bfa', dark: 'rgba(167, 139, 250, 0.34)', light: 'rgba(196, 181, 253, 0.58)', svg: 'rgba(167, 139, 250, 0.42)', print: '#ddd6fe' },
+      rojo:     { label: 'Rojo',     swatch: '#f87171', dark: 'rgba(248, 113, 113, 0.34)', light: 'rgba(252, 165, 165, 0.56)', svg: 'rgba(248, 113, 113, 0.40)', print: '#fecaca' },
+      gris:     { label: 'Gris',     swatch: '#94a3b8', dark: 'rgba(148, 163, 184, 0.34)', light: 'rgba(203, 213, 225, 0.62)', svg: 'rgba(148, 163, 184, 0.42)', print: '#e2e8f0' }
+    };
+    const HIGHLIGHT_ALIASES = {
+      amarillo: 'amarillo', yellow: 'amarillo', am: 'amarillo',
+      verde: 'verde', green: 'verde', ve: 'verde',
+      azul: 'azul', blue: 'azul', az: 'azul',
+      rosa: 'rosa', pink: 'rosa', ro: 'rosa',
+      naranja: 'naranja', orange: 'naranja', na: 'naranja',
+      morado: 'morado', violeta: 'morado', purple: 'morado', mo: 'morado',
+      rojo: 'rojo', red: 'rojo', rj: 'rojo',
+      gris: 'gris', gray: 'gris', grey: 'gris', gr: 'gris'
+    };
+
+    function encodeAsciiB4(str) {
+      let out = '';
+      const s = String(str || '');
+      for (let i = 0; i < s.length; i++) {
+        const code = s.charCodeAt(i);
+        if (code > 255) continue;
+        out += B4_CHARS[(code >> 6) & 3] +
+               B4_CHARS[(code >> 4) & 3] +
+               B4_CHARS[(code >> 2) & 3] +
+               B4_CHARS[code & 3];
+      }
+      return out;
+    }
+
+    function decodeAsciiB4(encoded) {
+      let out = '';
+      for (let i = 0; i + 3 < encoded.length; i += 4) {
+        const c0 = B4_CHARS.indexOf(encoded[i]);
+        const c1 = B4_CHARS.indexOf(encoded[i + 1]);
+        const c2 = B4_CHARS.indexOf(encoded[i + 2]);
+        const c3 = B4_CHARS.indexOf(encoded[i + 3]);
+        if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) continue;
+        out += String.fromCharCode((c0 << 6) | (c1 << 4) | (c2 << 2) | c3);
+      }
+      return out;
+    }
+
+    function normalizeHexColor(raw) {
+      const s = String(raw || '').trim().toLowerCase();
+      if (/^#[0-9a-f]{6}$/.test(s)) return s;
+      if (/^#[0-9a-f]{3}$/.test(s)) {
+        return '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+      }
+      return '';
+    }
+
+    function normalizeHighlightSpec(raw) {
+      const s = String(raw || '').trim().toLowerCase();
+      if (!s) return '';
+      if (HIGHLIGHT_ALIASES[s]) return HIGHLIGHT_ALIASES[s];
+      return normalizeHexColor(s);
+    }
+
+    function hexToRgba(hex, alpha) {
+      const norm = normalizeHexColor(hex);
+      if (!norm) return '';
+      const r = parseInt(norm.slice(1, 3), 16);
+      const g = parseInt(norm.slice(3, 5), 16);
+      const b = parseInt(norm.slice(5, 7), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function resolveHighlightBg(spec, mode = 'dark') {
+      const norm = normalizeHighlightSpec(spec) || 'amarillo';
+      if (HIGHLIGHT_PALETTE[norm]) return HIGHLIGHT_PALETTE[norm][mode];
+      const alpha = mode === 'light' ? 0.58 : (mode === 'print' ? 0.55 : (mode === 'svg' ? 0.42 : 0.38));
+      return hexToRgba(norm, alpha) || HIGHLIGHT_PALETTE.amarillo[mode];
+    }
+
+    function parseHighlightContent(inner) {
+      const raw = String(inner || '');
+      const colonIdx = raw.indexOf(':');
+      if (colonIdx > 0) {
+        const prefix = raw.slice(0, colonIdx).trim();
+        const rest = raw.slice(colonIdx + 1).trim();
+        const spec = normalizeHighlightSpec(prefix);
+        if (spec && rest) {
+          return { spec, text: rest };
+        }
+      }
+      return { spec: '', text: raw };
+    }
+
+    function buildHighlightKnitTag(parsed) {
+      const attr = parsed.spec ? ` data-hl="${parsed.spec}"` : '';
+      return `<mark class="mdmap-highlight"${attr}>${parsed.text}</mark>`;
+    }
+
+    function buildHighlightBoardTag(escapedInner) {
+      const parsed = parseHighlightContent(escapedInner);
+      if (!parsed.spec) {
+        return `<mark class="mdmap-highlight">${parsed.text}</mark>`;
+      }
+      if (HIGHLIGHT_PALETTE[parsed.spec]) {
+        return `<mark class="mdmap-highlight" data-hl="${parsed.spec}">${parsed.text}</mark>`;
+      }
+      const d = resolveHighlightBg(parsed.spec, 'dark');
+      const l = resolveHighlightBg(parsed.spec, 'light');
+      const p = resolveHighlightBg(parsed.spec, 'print');
+      return `<mark class="mdmap-highlight" data-hl="${parsed.spec}" style="--hl-bg:${d};--hl-bg-light:${l};--hl-bg-print:${p};">${parsed.text}</mark>`;
+    }
+
+    function getGlobalDefaultHighlight() {
+      return normalizeHighlightSpec(localStorage.getItem(HL_DEFAULT_STORAGE_KEY)) || 'amarillo';
+    }
+
+    function getFrontmatterHighlight(rawMd) {
+      const m = String(rawMd || '').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      if (!m) return '';
+      const f = m[1].match(/^\s*highlightColor\s*:\s*["']?([^"'\r\n]+?)["']?\s*$/mi);
+      return f ? normalizeHighlightSpec(f[1]) : '';
+    }
+
+    function getEffectiveHighlightDefault(rawMd) {
+      return getFrontmatterHighlight(rawMd) || getGlobalDefaultHighlight();
+    }
+
+    function applyDefaultHighlightVars(el, rawMd) {
+      if (!el) return;
+      const spec = getEffectiveHighlightDefault(rawMd);
+      el.style.setProperty('--hl-default-dark', resolveHighlightBg(spec, 'dark'));
+      el.style.setProperty('--hl-default-light', resolveHighlightBg(spec, 'light'));
+      el.style.setProperty('--hl-default-print', resolveHighlightBg(spec, 'print'));
+    }
+
+    function getHighlightExportRootVars(rawMd) {
+      const spec = getEffectiveHighlightDefault(rawMd);
+      return `--hl-default-dark:${resolveHighlightBg(spec, 'dark')};--hl-default-light:${resolveHighlightBg(spec, 'light')};--hl-default-print:${resolveHighlightBg(spec, 'print')};`;
+    }
+
+    function hydrateHighlightHexVars(container) {
+      if (!container) return;
+      container.querySelectorAll('mark.mdmap-highlight[data-hl^="#"]').forEach(el => {
+        const hex = normalizeHexColor(el.dataset.hl);
+        if (!hex) return;
+        el.style.setProperty('--hl-bg', resolveHighlightBg(hex, 'dark'));
+        el.style.setProperty('--hl-bg-light', resolveHighlightBg(hex, 'light'));
+        el.style.setProperty('--hl-bg-print', resolveHighlightBg(hex, 'print'));
+      });
+    }
+
+    // --- UI del selector de color de subrayado (panel lateral derecho) ---
+    function setFrontmatterHighlightColor(rawMd, spec) {
+      const normalized = String(rawMd || '').replace(/\r\n/g, '\n');
+      const fmMatch = normalized.match(/^---\n([\s\S]*?)\n---(\n|$)/);
+
+      if (!spec) {
+        if (!fmMatch) return normalized;
+        const cleanedLines = fmMatch[1]
+          .split('\n')
+          .filter(l => !/^\s*highlightColor\s*:/i.test(l));
+        const body = normalized.slice(fmMatch[0].length);
+        if (!cleanedLines.length || cleanedLines.every(l => !l.trim())) {
+          return body;
+        }
+        return `---\n${cleanedLines.join('\n')}\n---${fmMatch[2]}${body}`;
+      }
+
+      const formattedVal = spec.startsWith('#') ? `"${spec}"` : spec;
+      if (fmMatch) {
+        const lines = fmMatch[1].split('\n');
+        const idx = lines.findIndex(l => /^\s*highlightColor\s*:/i.test(l));
+        if (idx >= 0) lines[idx] = `highlightColor: ${formattedVal}`;
+        else lines.push(`highlightColor: ${formattedVal}`);
+        const body = normalized.slice(fmMatch[0].length);
+        return `---\n${lines.join('\n')}\n---${fmMatch[2]}${body}`;
+      }
+      return `---\nhighlightColor: ${formattedVal}\n---\n${normalized}`;
+    }
+
+    function refreshHighlightPickerUI() {
+      const wrap = document.getElementById('hl-swatches');
+      const infoEl = document.getElementById('hl-info-text');
+      const clearBtn = document.getElementById('btn-hl-clear-note');
+      if (!wrap) return;
+
+      const rawMd = cm.getValue();
+      const noteSpec = getFrontmatterHighlight(rawMd);
+      const globalSpec = getGlobalDefaultHighlight();
+      const activeSpec = noteSpec || globalSpec;
+
+      wrap.innerHTML = '';
+      for (const [key, meta] of Object.entries(HIGHLIGHT_PALETTE)) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hl-swatch' + (activeSpec === key ? ' active' : '');
+        btn.style.backgroundColor = meta.swatch;
+        btn.title = `${meta.label} (global por defecto · ==${key}:texto==)`;
+        btn.onclick = () => {
+          localStorage.setItem(HL_DEFAULT_STORAGE_KEY, key);
+          refreshHighlightPickerUI();
+          renderPreview();
+          if (typeof renderBoard === 'function') renderBoard();
+        };
+        wrap.appendChild(btn);
+      }
+
+      const picker = document.createElement('input');
+      picker.type = 'color';
+      picker.className = 'hl-custom-picker';
+      picker.title = 'Color personalizado global (#hex)';
+      picker.value = HIGHLIGHT_PALETTE[activeSpec]?.swatch || normalizeHexColor(activeSpec) || '#facc15';
+      picker.onchange = () => {
+        const hex = normalizeHexColor(picker.value);
+        if (!hex) return;
+        localStorage.setItem(HL_DEFAULT_STORAGE_KEY, hex);
+        refreshHighlightPickerUI();
+        renderPreview();
+        if (typeof renderBoard === 'function') renderBoard();
+      };
+      wrap.appendChild(picker);
+
+      if (infoEl) {
+        const label = HIGHLIGHT_PALETTE[activeSpec]?.label || activeSpec;
+        infoEl.textContent = noteSpec
+          ? `Por defecto aquí: ${label} (frontmatter). Uso individual: ==verde:texto==`
+          : `Por defecto: ${label} (global). Uso individual: ==verde:texto==`;
+      }
+      if (clearBtn) {
+        clearBtn.disabled = !noteSpec;
+      }
+    }
+
+    document.getElementById('btn-hl-set-note')?.addEventListener('click', () => {
+      if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) return;
+      const spec = getGlobalDefaultHighlight();
+      const updated = setFrontmatterHighlightColor(cm.getValue(), spec);
+      replaceDocPreservingUndo(updated);
+      refreshHighlightPickerUI();
+      renderPreview();
+      if (typeof renderBoard === 'function') renderBoard();
+    });
+
+    document.getElementById('btn-hl-clear-note')?.addEventListener('click', () => {
+      if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) return;
+      const updated = setFrontmatterHighlightColor(cm.getValue(), '');
+      replaceDocPreservingUndo(updated);
+      refreshHighlightPickerUI();
+      renderPreview();
+      if (typeof renderBoard === 'function') renderBoard();
+    });
+
+    refreshHighlightPickerUI();
 
 
     const MM_SHADOW_STYLE_ID = 'mdmap-interactive-shadow-css';
@@ -2707,13 +3057,26 @@
 
         if (kind === 'mark') {
           const start = hitIdx + Z_HS.length;
+          const sep = raw.indexOf(Z_HSEP, start);
           const end = raw.indexOf(Z_HE, start);
           if (end === -1) {
             tokens.push({ type: 'text', text: raw.slice(hitIdx, start) });
             pos = start;
             continue;
           }
-          tokens.push({ type: 'mark', text: raw.slice(start, end) });
+          if (sep !== -1 && sep < end) {
+            tokens.push({
+              type: 'mark',
+              payload: raw.slice(start, sep),
+              text: raw.slice(sep + Z_HSEP.length, end)
+            });
+          } else {
+            tokens.push({
+              type: 'mark',
+              payload: '',
+              text: raw.slice(start, end)
+            });
+          }
           pos = end + Z_HE.length;
         } else if (kind === 'srcLine') {
           const start = hitIdx + Z_LS.length;
@@ -2871,11 +3234,12 @@
           });
 
           txt = txt.replace(HIGHLIGHT_SYNTAX_RE, (_, inner) => {
+            const parsed = parseHighlightContent(inner);
             if (target === 'knit') {
-              return `<mark class="mdmap-highlight">${inner}</mark>`;
+              return buildHighlightKnitTag(parsed);
             }
-            // Envolvemos cada palabra si hay espacios para resistir saltos de wrapWidth en SVG
-            return inner.replace(/\S+/g, word => `${Z_HS}${word}${Z_HE}`);
+            const enc = parsed.spec ? encodeAsciiB4(parsed.spec) : '';
+            return parsed.text.replace(/\S+/g, word => `${Z_HS}${enc}${Z_HSEP}${word}${Z_HE}`);
           });
 
           return txt;
@@ -3156,7 +3520,7 @@
       }
     }
 
-    function paintSvgBackgroundsForText(textEl) {
+    function paintSvgBackgroundsForText(textEl, defaultHlSpec = 'amarillo') {
       const parentG = textEl.parentNode;
       if (!parentG) return;
 
@@ -3210,6 +3574,8 @@
           rect.dataset.readOnly = ts.dataset.readOnly;
         } else {
           rect.setAttribute('class', 'mm-svg-mark-bg');
+     const spec = ts.dataset.hl || defaultHlSpec || 'amarillo';
+     rect.style.fill = resolveHighlightBg(spec, 'svg');
         }
         bgLayer.appendChild(rect);
       });
@@ -3228,6 +3594,7 @@
 
       isHydratingMindmap = true;
       try {
+        const defaultHlSpec = getEffectiveHighlightDefault(cm.getValue());
         const touchedTexts = new Set();
 
         tspans.forEach(tspan => {
@@ -3248,6 +3615,8 @@
             } else if (tok.type === 'mark') {
               const ts = document.createElementNS(SVG_NS, 'tspan');
               ts.setAttribute('class', 'mm-svg-mark');
+              const hlSpec = tok.payload ? decodeAsciiB4(tok.payload) : '';
+              if (hlSpec) ts.dataset.hl = hlSpec;
               ts.textContent = tok.text;
               frag.appendChild(ts);
             } else if (tok.type === 'pill') {
@@ -3291,7 +3660,7 @@
           }
         });
 
-        touchedTexts.forEach(textEl => paintSvgBackgroundsForText(textEl));
+        touchedTexts.forEach(textEl => paintSvgBackgroundsForText(textEl, defaultHlSpec));
       } finally {
         isHydratingMindmap = false;
       }
@@ -4719,7 +5088,7 @@ ${BT3}
       // 3. Marked + DOMPurify
       let bodyHtml = DOMPurify.sanitize(marked.parse(cleanMd), {
         ADD_TAGS: ['input', 'label', 'mark'],
-        ADD_ATTR: ['type', 'checked', 'disabled', 'data-mdmap-pill', 'data-mdmap-task', 'data-line', 'data-occ', 'data-src-line']
+        ADD_ATTR: ['type', 'checked', 'disabled', 'data-mdmap-pill', 'data-mdmap-task', 'data-line', 'data-occ', 'data-src-line', 'data-hl']
       });
       bodyHtml = bodyHtml.replace(/@@MATH_BLOCK_(\d+)@@/g, (_, idx) => mathBlocks[Number(idx)]);
 
@@ -4749,6 +5118,7 @@ ${BT3}
 
       const tempDiv = document.createElement('div');
       tempDiv.innerHTML = bodyHtml;
+      hydrateHighlightHexVars(tempDiv);
       const tocItems = [];
       tempDiv.querySelectorAll('h1, h2, h3').forEach((h, i) => {
         const id = `sec-${i}`;
@@ -4768,10 +5138,11 @@ ${BT3}
         knitViewerEl.classList.toggle('is-page-mode', isPageModeFrontmatter(raw));
       }
       const { bodyHtml, tocHtml } = compileKnitHtml(raw);
-      document.getElementById('knit-body').innerHTML = bodyHtml;
+      const knitBodyEl = document.getElementById('knit-body');
+      applyDefaultHighlightVars(knitBodyEl, raw);
+      knitBodyEl.innerHTML = bodyHtml;
       document.getElementById('knit-toc-list').innerHTML = tocHtml || '<small style="color:var(--text-muted)">Sin encabezados</small>';
-      enhanceKnitAttachments(document.getElementById('knit-body'));
-
+      enhanceKnitAttachments(knitBodyEl);
     }
 
     // Acciones delegadas de los botones del marco html-embed
@@ -5578,7 +5949,7 @@ ${BT3}
         // 3. Escapar y aplicar subrayado ==texto== y formato Markdown básico
         let h = escapeHtml(txt);
         h = h
-          .replace(HIGHLIGHT_SYNTAX_RE, '<mark class="mdmap-highlight">$1</mark>')
+          .replace(HIGHLIGHT_SYNTAX_RE, (_, inner) => buildHighlightBoardTag(inner))
           .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
           .replace(/\*([^*]+)\*/g, '<em>$1</em>')
           .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<u>$1</u>');
@@ -5783,6 +6154,7 @@ ${BT3}
 
 
     function renderBoard() {
+      applyDefaultHighlightVars(boardColumnsEl, cm.getValue());
       if (!boardColumnsEl) return;
       const readOnly = isBoardReadOnly();
       const columns = parseMarkdownBoard(cm.getValue());
@@ -6355,6 +6727,7 @@ ${BT3}
       const content = await fetch(`/api/content?file=${encodeURIComponent(filename)}`).then(r => r.text());
       contentCache = content;
       cm.setValue(content);
+      refreshHighlightPickerUI();
       cm.clearHistory();
       restoreFoldStateForFile(filename);
       isLoadingFile = false;
@@ -7415,23 +7788,82 @@ ${BT3}
 
     // --- Gestos Táctiles Móviles (Swipe Lateral y Pull-Down) ---
     let touchStartX = 0, touchStartY = 0;
+    let ignoreSwipeGesture = false;
     const pullIndicator = document.getElementById('pull-indicator');
 
+    const SWIPE_EXCLUDED_SELECTOR = [
+      '#keyboard-toolbar',
+      '#editor-breadcrumbs',
+      '#find-bar',
+      '#pres-controls',
+      '.board-columns',
+      'markmap-view',
+      '.mdmap-embed-card',
+      '.att-pdf-card',
+      '.CodeMirror-hscrollbar',
+      'pre',
+      'table',
+      'iframe',
+      'object',
+      'input[type="range"]',
+      'input[type="color"]',
+      'select'
+    ].join(', ');
+
+    const SWIPE_SCROLL_SKIP = '.CodeMirror, .CodeMirror-scroll, #editor-container, #viewer-container, #app-workspace, #center-stage';
+
+    function shouldIgnoreMobileSwipe(rawTarget) {
+      const target = rawTarget?.nodeType === 1 ? rawTarget : rawTarget?.parentElement;
+      if (!target) return false;
+      if (target.closest?.(SWIPE_EXCLUDED_SELECTOR)) return true;
+
+      // Descartar gestos iniciados en cualquier tira con scroll horizontal real
+      // (excluyendo el scroll general del editor para que una línea larga no bloquee el swipe)
+      let el = target;
+      while (el && el !== document.body && el !== document.documentElement) {
+        if (!el.matches?.(SWIPE_SCROLL_SKIP)) {
+          const style = window.getComputedStyle(el);
+          const canScrollX = (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+                             el.scrollWidth > el.clientWidth + 2;
+          if (canScrollX) return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    }
+
     document.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) {
+        ignoreSwipeGesture = true;
+        return;
+      }
+      ignoreSwipeGesture = shouldIgnoreMobileSwipe(e.target);
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
     }, { passive: true });
 
     document.addEventListener('touchmove', (e) => {
-      if (window.innerWidth > 768) return;
+      if (window.innerWidth > 768 || ignoreSwipeGesture || !e.touches || e.touches.length !== 1) {
+        pullIndicator.classList.remove('visible');
+        return;
+      }
       const dy = e.touches[0].clientY - touchStartY;
       if (touchStartY < 70 && dy > 50) pullIndicator.classList.add('visible');
       else pullIndicator.classList.remove('visible');
     }, { passive: true });
 
+    document.addEventListener('touchcancel', () => {
+      ignoreSwipeGesture = false;
+      pullIndicator.classList.remove('visible');
+    }, { passive: true });
+
     document.addEventListener('touchend', (e) => {
       pullIndicator.classList.remove('visible');
-      if (window.innerWidth > 768) return;
+      if (ignoreSwipeGesture) {
+        ignoreSwipeGesture = false;
+        return;
+      }
+      if (window.innerWidth > 768 || !e.changedTouches || !e.changedTouches.length) return;
       const dx = e.changedTouches[0].clientX - touchStartX;
       const dy = e.changedTouches[0].clientY - touchStartY;
       const isViewer = centerStage.dataset.mobileView === 'viewer';
@@ -7712,6 +8144,7 @@ ${safeMd}
     };
 
     document.getElementById('export-knit').onclick = async () => {
+      const hlRootVars = getHighlightExportRootVars(cm.getValue());
       const embeddedMd = await embedImagesInMarkdown(cm.getValue());
       const { bodyHtml, tocHtml } = compileKnitHtml(embeddedMd);
       const title = escapeHtml(currentFile.replace('.md', '').split('/').pop());
@@ -7744,12 +8177,21 @@ ${safeMd}
     code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-family: monospace; }
     blockquote { border-left: 4px solid #7c6cf6; margin: 16px 0; padding: 6px 18px; background: #f8fafc; color: #475569; }
     @media (max-width: 768px) { nav#toc { display: none; } main { margin-left: 0; padding: 20px; } }
+    :root { ${hlRootVars} }
     .mdmap-highlight {
-      background: rgba(253, 224, 71, 0.55);
+      background: var(--hl-bg-light, var(--hl-default-light, rgba(253, 224, 71, 0.58)));
       color: inherit;
       padding: 0 4px;
       border-radius: 4px;
     }
+    .mdmap-highlight[data-hl="amarillo"] { --hl-bg-light: rgba(253, 224, 71, 0.58); --hl-bg-print: #fef08a; }
+    .mdmap-highlight[data-hl="verde"]    { --hl-bg-light: rgba(134, 239, 172, 0.55); --hl-bg-print: #bbf7d0; }
+    .mdmap-highlight[data-hl="azul"]     { --hl-bg-light: rgba(147, 197, 253, 0.55); --hl-bg-print: #bfdbfe; }
+    .mdmap-highlight[data-hl="rosa"]     { --hl-bg-light: rgba(249, 168, 212, 0.55); --hl-bg-print: #fbcfe8; }
+    .mdmap-highlight[data-hl="naranja"]  { --hl-bg-light: rgba(253, 186, 116, 0.58); --hl-bg-print: #fed7aa; }
+    .mdmap-highlight[data-hl="morado"]   { --hl-bg-light: rgba(196, 181, 253, 0.58); --hl-bg-print: #ddd6fe; }
+    .mdmap-highlight[data-hl="rojo"]     { --hl-bg-light: rgba(252, 165, 165, 0.56); --hl-bg-print: #fecaca; }
+    .mdmap-highlight[data-hl="gris"]     { --hl-bg-light: rgba(203, 213, 225, 0.62); --hl-bg-print: #e2e8f0; }
     .pill-check {
       display: inline-flex;
       align-items: center;
@@ -7789,7 +8231,11 @@ ${safeMd}
       margin-left: -1.25em;
     }
     @media print {
-      .mdmap-highlight,
+      .mdmap-highlight {
+        background: var(--hl-bg-print, var(--hl-default-print, #fef08a));
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
       .pill-check span,
       .pill-check input:checked + span {
         -webkit-print-color-adjust: exact;
@@ -7815,6 +8261,7 @@ ${safeMd}
     };
 
     document.getElementById('export-pdf').onclick = async () => {
+      const hlRootVars = getHighlightExportRootVars(cm.getValue());
       const embeddedMd = await embedImagesInMarkdown(cm.getValue());
       const { bodyHtml, tocHtml } = compileKnitHtml(embeddedMd, 'strip');
       const title = escapeHtml(currentFile.replace('.md', '').split('/').pop());
@@ -7845,14 +8292,23 @@ ${safeMd}
     .toc-box a { display: block; color: #000; text-decoration: none; font-size: 10pt; padding: 2pt 0; }
     .toc-box a.toc-h2 { padding-left: 12pt; }
     .toc-box a.toc-h3 { padding-left: 24pt; }
+     :root { ${hlRootVars} }
     .mdmap-highlight {
-      background: #fef08a;
+      background: var(--hl-bg-print, var(--hl-default-print, #fef08a));
       color: inherit;
       padding: 0 3px;
       border-radius: 3px;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+    .mdmap-highlight[data-hl="amarillo"] { --hl-bg-print: #fef08a; }
+    .mdmap-highlight[data-hl="verde"]    { --hl-bg-print: #bbf7d0; }
+    .mdmap-highlight[data-hl="azul"]     { --hl-bg-print: #bfdbfe; }
+    .mdmap-highlight[data-hl="rosa"]     { --hl-bg-print: #fbcfe8; }
+    .mdmap-highlight[data-hl="naranja"]  { --hl-bg-print: #fed7aa; }
+    .mdmap-highlight[data-hl="morado"]   { --hl-bg-print: #ddd6fe; }
+    .mdmap-highlight[data-hl="rojo"]     { --hl-bg-print: #fecaca; }
+    .mdmap-highlight[data-hl="gris"]     { --hl-bg-print: #e2e8f0; }
     .pill-check {
       display: inline-flex;
       align-items: center;
