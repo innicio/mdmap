@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
   <title>mdmap</title>
+  <link rel="icon" href="/api/pwa-icon?size=192" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.json"/>
   <link rel="apple-touch-icon" href="/api/pwa-icon?size=192"/>
   <link rel="stylesheet" href="/assets/codemirror.css"/>
@@ -1207,6 +1208,191 @@
       }
     }
     
+    /* --- Adjuntos (PDF, Docs, etc.) en panel lateral y Vista Doc/Knit --- */
+    .att-pref-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      margin-top: 2px;
+    }
+    .att-pref-row input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .att-status {
+      font-size: 11.5px;
+      color: var(--accent);
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+    }
+    .att-status.hidden { display: none !important; }
+
+    #attachments-drawer {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 170px;
+      overflow-y: auto;
+      margin-top: 4px;
+    }
+    .att-drawer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-primary);
+      font-size: 11.5px;
+    }
+    .att-drawer-name {
+      flex: 1;
+      min-width: 0;
+      color: var(--text-normal);
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .att-drawer-name:hover { color: var(--accent); }
+    .att-drawer-dl {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 12px;
+      padding: 0 3px;
+      flex-shrink: 0;
+    }
+    .att-drawer-dl:hover { color: var(--accent); }
+
+    /* Chips en Vista Doc/Knit y previsualizador PDF desplegable */
+    #knit-body a.att-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-normal);
+      text-decoration: none;
+      font-size: 0.92em;
+      vertical-align: middle;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    #knit-body a.att-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .att-pdf-card {
+      margin: 12px 0 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg-secondary);
+      display: flex;
+      flex-direction: column;
+    }
+    .att-pdf-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-normal);
+      flex: 0 0 auto;
+    }
+    .att-pdf-title {
+      font-weight: 600;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .att-pdf-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .att-pdf-tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-primary);
+      color: var(--text-normal);
+      font-size: 11.5px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .att-pdf-tool-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .att-pdf-frame {
+      width: 100%;
+      height: 580px;
+      border: none;
+      display: block;
+      background: #ffffff;
+    }
+    .att-pdf-fallback {
+      padding: 18px 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+      background: var(--bg-primary);
+      text-align: center;
+    }
+    .att-pdf-fallback a {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .att-pdf-card.is-expanded {
+      position: fixed;
+      inset: 0;
+      z-index: 215;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+    }
+    .att-pdf-card.is-expanded .att-pdf-frame {
+      flex: 1 1 auto;
+      height: 100%;
+      min-height: 0;
+    }
+    @media (max-width: 768px) {
+      .att-pdf-frame { height: 65vh; }
+    }
+
+    .att-dl-btn:hover,
+    .att-pdf-btn:hover,
+    .att-pdf-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    
+
+    /* Resalte sutil al arrastrar archivos sobre el editor */
+    .CodeMirror.att-drop-active {
+      outline: 2px dashed var(--accent);
+      outline-offset: -4px;
+    }
+
+
     /* --- Modal de Búsqueda Global --- */
     #global-search-backdrop {
       position: fixed;
@@ -1528,6 +1714,227 @@
       display: none;
     }
 
+    /* --- Modal de Importación Markdown y dropzone en barra lateral --- */
+    #left-sidebar.imp-drop-active {
+      outline: 2px dashed var(--accent);
+      outline-offset: -4px;
+    }
+
+    #import-md-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 155;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+    #import-md-backdrop.hidden { display: none !important; }
+
+    #import-md-modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-primary);
+      color: var(--text-normal);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .imp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 13.5px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+    }
+    .imp-body {
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .imp-pick-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .imp-pick-row button {
+      flex: 1 1 150px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-normal);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .imp-pick-row button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .imp-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .imp-field input,
+    .imp-field select {
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-normal);
+      font-size: 13px;
+    }
+    .imp-preview {
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px dashed var(--border);
+      background: var(--bg-secondary);
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      max-height: 140px;
+      overflow-y: auto;
+      white-space: pre-line;
+    }
+    .imp-progress-wrap {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .imp-progress-wrap.hidden { display: none !important; }
+    #imp-progress-bar {
+      width: 0%;
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.12s linear;
+    }
+    .imp-result {
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: var(--accent-soft);
+      color: var(--text-normal);
+      line-height: 1.45;
+    }
+    .imp-result.hidden { display: none !important; }
+    .imp-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border);
+    }
+    .imp-footer button {
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-primary);
+      color: var(--text-normal);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #imp-start {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    #imp-start:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    /* --- Modal de Plantillas --- */
+    #templates-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 158;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+    #templates-backdrop.hidden { display: none !important; }
+
+    #templates-modal {
+      width: 100%;
+      max-width: 600px;
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-primary);
+      color: var(--text-normal);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .tpl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 8px;
+    }
+    .tpl-card {
+      text-align: left;
+      padding: 10px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-normal);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .tpl-card:hover {
+      border-color: var(--accent);
+    }
+    .tpl-card.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .tpl-card-title {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .tpl-card-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+    #tpl-create {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    #tpl-create:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
 
 
     /* ====================================================================
@@ -1949,6 +2356,24 @@
       </div>
 
       <div class="meta-section">
+        <h4>Adjuntos (PDF, Docs · máx. 25 MB)</h4>
+        <select id="att-select"><option value="">-- Seleccionar adjunto --</option></select>
+        <div class="btn-row">
+          <button type="button" id="btn-insert-att">Insertar</button>
+          <button type="button" id="btn-upload-att">📎 Subir</button>
+          <button type="button" id="btn-del-att" title="Eliminar adjunto seleccionado">🗑</button>
+          <input type="file" id="file-upload-att" style="display:none" multiple />
+        </div>
+        <label class="att-pref-row" title="Activado: incrusta los PDF dentro de Vista Doc/Knit. Desactivado (por defecto): solo enlace para abrir el archivo aparte.">
+          <input type="checkbox" id="chk-pdf-preview-default" />
+          <span>Embeber PDF en Knit (si no, abrir aparte)</span>
+        </label>
+        <div id="att-upload-status" class="att-status hidden"></div>
+        <div id="attachments-drawer"></div>
+      </div>
+
+
+      <div class="meta-section">
         <h4>Acciones y Exportación</h4>
         <button id="btn-open-url">🌐 Cargar desde URL</button>
         <div class="btn-row">
@@ -2018,6 +2443,78 @@
   <script src="/assets/markdown.js"></script>
   <script src="/assets/continuelist.js"></script>
   <script src="/assets/placeholder.js"></script>
+
+  <!-- Modal de Importación de Archivos y Carpetas Markdown -->
+  <div id="import-md-backdrop" class="hidden" role="dialog" aria-modal="true" aria-label="Importar archivos y carpetas Markdown">
+    <div id="import-md-modal">
+      <div class="imp-header">
+        <span>📥 Importar archivos o carpetas Markdown</span>
+        <button type="button" id="imp-close" class="gs-close-btn" title="Cerrar (Esc)">✕</button>
+      </div>
+      <div class="imp-body">
+        <div class="imp-pick-row">
+          <button type="button" id="imp-pick-files">📄 Elegir archivo(s) .md</button>
+          <button type="button" id="imp-pick-folder">📁 Elegir carpeta</button>
+          <input type="file" id="imp-input-files" accept=".md,.markdown,text/markdown" multiple style="display:none" />
+          <input type="file" id="imp-input-folder" webkitdirectory directory multiple style="display:none" />
+        </div>
+
+        <label class="imp-field">
+          <span>Carpeta destino (vacío = raíz)</span>
+          <input type="text" id="imp-dest-folder" list="imp-folder-list" placeholder="Ej: asignaturas/etica" autocomplete="off" />
+          <datalist id="imp-folder-list"></datalist>
+        </label>
+
+        <label class="att-pref-row" id="imp-keep-root-wrap">
+          <input type="checkbox" id="imp-keep-root" checked />
+          <span>Conservar el nombre de la carpeta raíz seleccionada</span>
+        </label>
+
+        <label class="imp-field">
+          <span>Si ya existe un archivo con el mismo nombre</span>
+          <select id="imp-conflict">
+            <option value="rename" selected>Renombrar automáticamente (nota-2.md)</option>
+            <option value="skip">Omitir el archivo existente</option>
+            <option value="overwrite">Sobrescribir el archivo existente</option>
+          </select>
+        </label>
+
+        <div id="imp-preview" class="imp-preview">Selecciona archivos .md o una carpeta (también puedes arrastrarlos sobre la barra lateral izquierda).</div>
+        <div id="imp-progress-wrap" class="imp-progress-wrap hidden">
+          <div id="imp-progress-bar"></div>
+        </div>
+        <div id="imp-result" class="imp-result hidden"></div>
+      </div>
+      <div class="imp-footer">
+        <button type="button" id="imp-cancel">Cancelar</button>
+        <button type="button" id="imp-start" disabled>Importar</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- Modal de Plantillas para nuevas notas -->
+  <div id="templates-backdrop" class="hidden" role="dialog" aria-modal="true" aria-label="Crear nota desde plantilla">
+    <div id="templates-modal">
+      <div class="imp-header">
+        <span>📑 Nueva nota desde plantilla</span>
+        <button type="button" id="tpl-close" class="gs-close-btn" title="Cerrar (Esc)">✕</button>
+      </div>
+      <div class="imp-body">
+        <div id="tpl-grid" class="tpl-grid"></div>
+        <label class="imp-field">
+          <span>Nombre y ruta de la nueva nota (ej: etica/tema-1 o apuntes-cornell)</span>
+          <input type="text" id="tpl-filename" list="tpl-folder-list" placeholder="Ej: estudio/tema-1" autocomplete="off" />
+          <datalist id="tpl-folder-list"></datalist>
+        </label>
+        <div id="tpl-status" class="att-status hidden"></div>
+      </div>
+      <div class="imp-footer">
+        <button type="button" id="tpl-cancel">Cancelar</button>
+        <button type="button" id="tpl-create">Crear nota</button>
+      </div>
+    </div>
+  </div>
+
 
   <!-- Motor Markmap v1 + Marked + DOMPurify desde bundle local -->
   <script type="module">
@@ -2966,7 +3463,7 @@
       };
 
       knitBodyInteractiveEl.addEventListener('click', (e) => {
-        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb')) return;
+        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card')) return;
         const sel = window.getSelection ? window.getSelection().toString().trim() : '';
         if (sel.length > 0) return;
 
@@ -2983,7 +3480,7 @@
       });
 
       knitBodyInteractiveEl.addEventListener('dblclick', (e) => {
-        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb')) return;
+        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card')) return;
         const block = e.target.closest('h1, h2, h3, h4, h5, h6, li, p, blockquote, tr');
         const lineNo = findKnitSourceLine(block, e.clientY);
         if (lineNo === null) return;
@@ -3023,6 +3520,1056 @@
       }
       return updatedMd;
     }
+
+    // --- Gestión de Archivos Adjuntos y switch de previsualización PDF ---
+    const ATT_PDF_PREF_KEY = 'mdmap_pdf_preview_default';
+    const ATT_MAX_BYTES = 25 * 1024 * 1024;
+    const ATT_LINK_RE = /\/api\/attachments\/([a-zA-Z0-9._-]+)/g;
+
+    const attSelectEl = document.getElementById('att-select');
+    const attUploadInput = document.getElementById('file-upload-att');
+    const attStatusEl = document.getElementById('att-upload-status');
+    const attPdfPrefChk = document.getElementById('chk-pdf-preview-default');
+
+    function isPdfPreviewDefaultOn() {
+      return localStorage.getItem(ATT_PDF_PREF_KEY) === '1';
+    }
+
+    function formatFileBytes(bytes) {
+      const n = Number(bytes) || 0;
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+      return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function getAttachmentIcon(name) {
+      const ext = (String(name).match(/\.([a-z0-9]+)$/i) || ['', ''])[1].toLowerCase();
+      if (ext === 'pdf') return '📄';
+      if (['xls', 'xlsx', 'ods', 'csv', 'tsv'].includes(ext)) return '📊';
+      if (['doc', 'docx', 'odt', 'rtf', 'txt', 'epub'].includes(ext)) return '📝';
+      if (['ppt', 'pptx', 'odp'].includes(ext)) return '📽️';
+      if (['zip', '7z', 'tar', 'gz', 'rar'].includes(ext)) return '🗜️';
+      if (['mp3', 'wav', 'ogg', 'm4a', 'flac'].includes(ext)) return '🎵';
+      if (['mp4', 'webm', 'mov'].includes(ext)) return '🎬';
+      if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) return '🖼️';
+      return '📎';
+    }
+
+    function setAttStatus(msg, ms = 0) {
+      if (!attStatusEl) return;
+      if (!msg) {
+        attStatusEl.classList.add('hidden');
+        attStatusEl.textContent = '';
+        return;
+      }
+      attStatusEl.textContent = msg;
+      attStatusEl.classList.remove('hidden');
+      if (ms > 0) {
+        setTimeout(() => {
+          if (attStatusEl.textContent === msg) attStatusEl.classList.add('hidden');
+        }, ms);
+      }
+    }
+
+    function extractAttachmentNames(md) {
+      const out = [];
+      const text = String(md || '');
+      ATT_LINK_RE.lastIndex = 0;
+      let m;
+      while ((m = ATT_LINK_RE.exec(text)) !== null) out.push(m[1]);
+      return [...new Set(out)];
+    }
+
+    async function refreshAttachmentsList(selectName = '') {
+      if (!attSelectEl) return;
+      try {
+        const res = await fetch('/api/attachments');
+        if (!res.ok) return;
+        const list = await res.json();
+        const prev = selectName || attSelectEl.value;
+        attSelectEl.innerHTML = '<option value="">-- Seleccionar adjunto --</option>';
+        for (const item of list) {
+          const opt = document.createElement('option');
+          opt.value = item.name;
+          opt.textContent = `${getAttachmentIcon(item.name)} ${item.name} (${formatFileBytes(item.size)})`;
+          attSelectEl.appendChild(opt);
+        }
+        if (prev && list.some(i => i.name === prev)) attSelectEl.value = prev;
+      } catch {}
+    }
+
+    function insertAttachmentMarkdown(safeName, displayLabel = '', atPos = null) {
+      if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) return;
+      const url = `/api/attachments/${encodeURIComponent(safeName)}`;
+      const cleanLabel = String(displayLabel || safeName).replace(/[\[\]\r\n]/g, '').trim() || safeName;
+      const snippet = `[${cleanLabel}](${url})`;
+      if (atPos) {
+        cm.setCursor(atPos);
+      }
+      cm.replaceSelection(snippet + ' ');
+      cm.focus();
+    }
+
+    async function uploadAttachmentFiles(fileList, insertAtPos = null) {
+      const files = [...(fileList || [])];
+      if (!files.length) return;
+      if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) {
+        setAttStatus('No se pueden adjuntar archivos en el Mapa de Archivos.', 3500);
+        return;
+      }
+
+      const uploadedSnippets = [];
+      let lastName = '';
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (file.size > ATT_MAX_BYTES) {
+          setAttStatus(`⚠️ "${file.name}" supera 25 MB.`, 4000);
+          continue;
+        }
+        setAttStatus(`Subiendo ${i + 1}/${files.length}: ${file.name}...`);
+        try {
+          // Forzar application/octet-stream para evitar que express.text() consuma .txt/.csv
+          const res = await fetch(`/api/attachments?name=${encodeURIComponent(file.name)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: file
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            setAttStatus(`⚠️ ${data.error || 'Error al subir ' + file.name}`, 4000);
+            continue;
+          }
+          lastName = data.name;
+          const cleanLabel = String(file.name || data.name).replace(/[\[\]\r\n]/g, '').trim();
+          uploadedSnippets.push(`[${cleanLabel}](${data.url})`);
+        } catch {
+          setAttStatus(`⚠️ Error de red al subir ${file.name}`, 4000);
+        }
+      }
+
+      if (uploadedSnippets.length) {
+        if (insertAtPos) cm.setCursor(insertAtPos);
+        cm.replaceSelection(uploadedSnippets.join(' ') + ' ');
+        cm.focus();
+        await refreshAttachmentsList(lastName);
+        renderNoteAttachmentsDrawer(cm.getValue());
+        setAttStatus(`✅ ${uploadedSnippets.length} adjunto(s) subido(s).`, 2800);
+      }
+    }
+
+    function renderNoteAttachmentsDrawer(md) {
+      const drawer = document.getElementById('attachments-drawer');
+      if (!drawer) return;
+      const names = extractAttachmentNames(md);
+      drawer.innerHTML = '';
+      for (const name of names) {
+        const row = document.createElement('div');
+        row.className = 'att-drawer-item';
+
+        const link = document.createElement('a');
+        link.className = 'att-drawer-name';
+        link.href = `/api/attachments/${encodeURIComponent(name)}`;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = name;
+        link.textContent = `${getAttachmentIcon(name)} ${name}`;
+
+        const dl = document.createElement('a');
+        dl.className = 'att-drawer-dl';
+        dl.href = `/api/attachments/${encodeURIComponent(name)}?dl=1`;
+        dl.title = 'Descargar';
+        dl.textContent = '⬇';
+
+        row.appendChild(link);
+        row.appendChild(dl);
+        drawer.appendChild(row);
+      }
+    }
+
+    function enhanceKnitAttachments(knitBodyEl) {
+      if (!knitBodyEl) return;
+      const embedPdf = isPdfPreviewDefaultOn();
+      const links = [...knitBodyEl.querySelectorAll('a[href^="/api/attachments/"]')];
+
+      links.forEach(a => {
+        if (a.dataset.attEnhanced === '1') return;
+        a.dataset.attEnhanced = '1';
+
+        const href = a.getAttribute('href') || '';
+        const cleanPath = href.split('?')[0].split('#')[0];
+        const rawName = cleanPath.slice('/api/attachments/'.length);
+        let decodedName = rawName;
+        try { decodedName = decodeURIComponent(rawName); } catch {}
+        const isPdf = /\.pdf$/i.test(decodedName);
+        const icon = getAttachmentIcon(decodedName);
+        const rawLabel = a.textContent.trim();
+        const labelWithIcon = rawLabel.startsWith(icon) ? rawLabel : `${icon} ${rawLabel}`;
+
+        // Caso 1: PDF con modo embebido activado en Knit
+        if (isPdf && embedPdf) {
+          const card = document.createElement('div');
+          card.className = 'att-pdf-card';
+
+          const toolbar = document.createElement('div');
+          toolbar.className = 'att-pdf-toolbar';
+
+          const titleEl = document.createElement('span');
+          titleEl.className = 'att-pdf-title';
+          titleEl.textContent = labelWithIcon;
+
+          const actions = document.createElement('div');
+          actions.className = 'att-pdf-actions';
+
+          const expandBtn = document.createElement('button');
+          expandBtn.type = 'button';
+          expandBtn.className = 'att-pdf-tool-btn';
+          expandBtn.dataset.pdfAction = 'expand';
+          expandBtn.textContent = '⛶ Pantalla completa';
+
+          const openLink = document.createElement('a');
+          openLink.className = 'att-pdf-tool-btn';
+          openLink.href = cleanPath;
+          openLink.target = '_blank';
+          openLink.rel = 'noopener noreferrer';
+          openLink.textContent = '↗ Abrir aparte';
+
+          const dlLink = document.createElement('a');
+          dlLink.className = 'att-pdf-tool-btn';
+          dlLink.href = `${cleanPath}?dl=1`;
+          dlLink.title = 'Descargar PDF';
+          dlLink.textContent = '⬇';
+
+          actions.append(expandBtn, openLink, dlLink);
+          toolbar.append(titleEl, actions);
+
+          const obj = document.createElement('object');
+          obj.className = 'att-pdf-frame';
+          obj.type = 'application/pdf';
+          obj.data = `${cleanPath}#navpanes=0`;
+          obj.setAttribute('aria-label', decodedName);
+
+          const fallback = document.createElement('div');
+          fallback.className = 'att-pdf-fallback';
+          fallback.innerHTML =
+            `Tu navegador no permite mostrar este PDF embebido aquí. ` +
+            `<a href="${escapeHtml(cleanPath)}" target="_blank" rel="noopener noreferrer">↗ Abrir aparte</a> · ` +
+            `<a href="${escapeHtml(cleanPath)}?dl=1">⬇ Descargar</a>`;
+          obj.appendChild(fallback);
+
+          card.append(toolbar, obj);
+
+          const hostBlock = a.closest('p, li, blockquote, td, th');
+          let isStandaloneParagraph = false;
+          if (hostBlock && hostBlock.tagName === 'P') {
+            const clone = hostBlock.cloneNode(true);
+            clone.querySelectorAll('a, [data-src-line]').forEach(el => el.remove());
+            isStandaloneParagraph = clone.textContent.trim() === '' && !clone.querySelector('img, iframe, object, input');
+          }
+
+          if (isStandaloneParagraph) {
+            hostBlock.insertAdjacentElement('afterend', card);
+            hostBlock.style.display = 'none';
+          } else {
+            a.classList.add('att-link');
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = labelWithIcon;
+            if (hostBlock) hostBlock.insertAdjacentElement('afterend', card);
+            else a.insertAdjacentElement('afterend', card);
+          }
+          return;
+        }
+
+        // Caso 2: Solo enlace (abrir archivo aparte) + botón de descarga
+        a.classList.add('att-link');
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = labelWithIcon;
+
+        const dlBtn = document.createElement('a');
+        dlBtn.className = 'att-dl-btn';
+        dlBtn.href = `${cleanPath}?dl=1`;
+        dlBtn.title = 'Descargar archivo';
+        dlBtn.textContent = '⬇';
+        a.insertAdjacentElement('afterend', dlBtn);
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest?.('.att-pdf-tool-btn[data-pdf-action="expand"]');
+      if (!btn) return;
+      const card = btn.closest('.att-pdf-card');
+      if (!card) return;
+      const expanded = card.classList.toggle('is-expanded');
+      btn.textContent = expanded ? '✕ Salir de pantalla completa' : '⛶ Pantalla completa';
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const expandedPdf = document.querySelector('.att-pdf-card.is-expanded');
+      if (!expandedPdf) return;
+      expandedPdf.classList.remove('is-expanded');
+      const btn = expandedPdf.querySelector('[data-pdf-action="expand"]');
+      if (btn) btn.textContent = '⛶ Pantalla completa';
+    });
+
+
+    // Conectar controles del panel de adjuntos
+    if (attPdfPrefChk) {
+      attPdfPrefChk.checked = isPdfPreviewDefaultOn();
+      attPdfPrefChk.onchange = () => {
+        localStorage.setItem(ATT_PDF_PREF_KEY, attPdfPrefChk.checked ? '1' : '0');
+        if (isKnitView) updateKnitPreview();
+      };
+    }
+
+    document.getElementById('btn-upload-att')?.addEventListener('click', () => {
+      attUploadInput?.click();
+    });
+
+    attUploadInput?.addEventListener('change', async (e) => {
+      await uploadAttachmentFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-insert-att')?.addEventListener('click', () => {
+      const name = attSelectEl?.value;
+      if (!name) return;
+      insertAttachmentMarkdown(name, name);
+    });
+
+    document.getElementById('btn-del-att')?.addEventListener('click', async () => {
+      const name = attSelectEl?.value;
+      if (!name) return;
+      if (!confirm(`¿Eliminar definitivamente el adjunto "${name}"? Los enlaces en tus notas dejarán de funcionar.`)) return;
+      try {
+        const res = await fetch(`/api/attachments/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        if (!res.ok) {
+          setAttStatus('⚠️ No se pudo eliminar el adjunto.', 3500);
+          return;
+        }
+        await refreshAttachmentsList('');
+        setAttStatus(`🗑 Eliminado: ${name}`, 2500);
+      } catch {
+        setAttStatus('⚠️ Error al eliminar el adjunto.', 3500);
+      }
+    });
+
+    // Arrastrar y soltar archivos directamente sobre CodeMirror
+    const cmWrapEl = cm.getWrapperElement();
+    cmWrapEl.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+      e.preventDefault();
+      cmWrapEl.classList.add('att-drop-active');
+    });
+    cmWrapEl.addEventListener('dragleave', (e) => {
+      if (!cmWrapEl.contains(e.relatedTarget)) cmWrapEl.classList.remove('att-drop-active');
+    });
+    cmWrapEl.addEventListener('drop', async (e) => {
+      cmWrapEl.classList.remove('att-drop-active');
+      const files = e.dataTransfer?.files;
+      if (!files || !files.length) return;
+      e.preventDefault();
+      const pos = cm.coordsChar({ left: e.clientX, top: e.clientY });
+      await uploadAttachmentFiles(files, pos);
+    });
+
+    refreshAttachmentsList();
+
+    // --- Importación de Archivos y Carpetas Markdown (/api/import) ---
+    const impBackdrop = document.getElementById('import-md-backdrop');
+    const impInputFiles = document.getElementById('imp-input-files');
+    const impInputFolder = document.getElementById('imp-input-folder');
+    const impDestInput = document.getElementById('imp-dest-folder');
+    const impFolderList = document.getElementById('imp-folder-list');
+    const impKeepRootChk = document.getElementById('imp-keep-root');
+    const impKeepRootWrap = document.getElementById('imp-keep-root-wrap');
+    const impConflictSel = document.getElementById('imp-conflict');
+    const impPreviewEl = document.getElementById('imp-preview');
+    const impProgressWrap = document.getElementById('imp-progress-wrap');
+    const impProgressBar = document.getElementById('imp-progress-bar');
+    const impResultEl = document.getElementById('imp-result');
+    const impStartBtn = document.getElementById('imp-start');
+
+    let impQueue = [];          // [{ file: File, relPath: string, hasFolderRoot: boolean }]
+    let impIgnoredCount = 0;
+    let impRunning = false;
+
+    function isImportableMdName(name) {
+      return /\.(md|markdown)$/i.test(String(name || ''));
+    }
+
+    function isHiddenPathSegment(relPath) {
+      return String(relPath || '')
+        .split('/')
+        .some(seg => seg.startsWith('.'));
+    }
+
+    function computeEffectiveImportPath(item) {
+      const destBase = String(impDestInput?.value || '')
+        .replace(/\\/g, '/')
+        .split('/')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .join('/');
+
+      let rel = String(item.relPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+      if (item.hasFolderRoot && impKeepRootChk && !impKeepRootChk.checked) {
+        const parts = rel.split('/');
+        if (parts.length > 1) rel = parts.slice(1).join('/');
+      }
+      rel = rel.replace(/\.markdown$/i, '.md');
+      return destBase ? `${destBase}/${rel}` : rel;
+    }
+
+    function renderImportPreview() {
+      if (!impPreviewEl || !impStartBtn) return;
+      const hasAnyFolder = impQueue.some(it => it.hasFolderRoot);
+      if (impKeepRootWrap) impKeepRootWrap.style.display = hasAnyFolder ? 'flex' : 'none';
+
+      if (!impQueue.length) {
+        impPreviewEl.textContent = impIgnoredCount > 0
+          ? `No se encontraron archivos .md válidos (${impIgnoredCount} omitido(s) por extensión o por ser ocultos).`
+          : 'Selecciona archivos .md o una carpeta (también puedes arrastrarlos sobre la barra lateral izquierda).';
+        impStartBtn.disabled = true;
+        impStartBtn.textContent = 'Importar';
+        return;
+      }
+
+      const samples = impQueue.slice(0, 8).map(it => `• ${computeEffectiveImportPath(it)}`);
+      const extra = impQueue.length > 8 ? `\n… y ${impQueue.length - 8} archivo(s) más` : '';
+      const ignored = impIgnoredCount > 0 ? `\n(${impIgnoredCount} archivo(s) no Markdown u ocultos se ignorarán)` : '';
+      impPreviewEl.textContent = `${impQueue.length} archivo(s) Markdown listos:\n${samples.join('\n')}${extra}${ignored}`;
+      impStartBtn.disabled = impRunning;
+      impStartBtn.textContent = `Importar (${impQueue.length})`;
+    }
+
+    async function populateImportFolderSuggestions() {
+      if (!impFolderList) return;
+      try {
+        const res = await fetch('/api/files');
+        if (!res.ok) return;
+        const files = await res.json();
+        const folders = new Set();
+        files.forEach(entry => {
+          const p = typeof entry === 'string' ? entry : entry?.path;
+          if (!p || !p.includes('/')) return;
+          const parts = p.split('/').slice(0, -1);
+          let acc = '';
+          for (const part of parts) {
+            acc = acc ? `${acc}/${part}` : part;
+            folders.add(acc);
+          }
+        });
+        impFolderList.innerHTML = '';
+        [...folders].sort().forEach(f => {
+          const opt = document.createElement('option');
+          opt.value = f;
+          impFolderList.appendChild(opt);
+        });
+      } catch {}
+    }
+
+    function setImportQueue(entries, ignoredCount = 0) {
+      impQueue = entries;
+      impIgnoredCount = ignoredCount;
+      impResultEl?.classList.add('hidden');
+      impProgressWrap?.classList.add('hidden');
+      if (impProgressBar) impProgressBar.style.width = '0%';
+      renderImportPreview();
+    }
+
+    function collectFromFileList(fileList, fromFolderInput = false) {
+      const files = [...(fileList || [])];
+      const accepted = [];
+      let ignored = 0;
+
+      for (const file of files) {
+        const rawRel = fromFolderInput && file.webkitRelativePath ? file.webkitRelativePath : file.name;
+        const cleanRel = rawRel.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!cleanRel || isHiddenPathSegment(cleanRel) || !isImportableMdName(file.name)) {
+          ignored++;
+          continue;
+        }
+        accepted.push({
+          file,
+          relPath: cleanRel,
+          hasFolderRoot: cleanRel.includes('/')
+        });
+      }
+      return { accepted, ignored };
+    }
+
+    async function readAllDirectoryEntries(dirEntry) {
+      const reader = dirEntry.createReader();
+      const all = [];
+      while (true) {
+        const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+        if (!batch || !batch.length) break;
+        all.push(...batch);
+      }
+      return all;
+    }
+
+    async function collectFromDataTransfer(dt) {
+      const items = [...(dt?.items || [])];
+      const accepted = [];
+      let ignored = 0;
+
+      const walkEntry = async (entry, prefix = '') => {
+        if (!entry) return;
+        if (entry.name.startsWith('.')) {
+          ignored++;
+          return;
+        }
+        if (entry.isFile) {
+          const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+          const relPath = prefix ? `${prefix}/${file.name}` : file.name;
+          if (!isImportableMdName(file.name)) {
+            ignored++;
+            return;
+          }
+          accepted.push({
+            file,
+            relPath,
+            hasFolderRoot: relPath.includes('/')
+          });
+        } else if (entry.isDirectory) {
+          const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+          const children = await readAllDirectoryEntries(entry);
+          for (const ch of children) await walkEntry(ch, nextPrefix);
+        }
+      };
+
+      const entries = items.map(it => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)).filter(Boolean);
+      if (entries.length) {
+        for (const en of entries) await walkEntry(en, '');
+        return { accepted, ignored };
+      }
+
+      return collectFromFileList(dt?.files, false);
+    }
+
+    function openImportModal(preloaded = null, ignoredCount = 0) {
+      if (typeof closeCommandPalette === 'function') closeCommandPalette();
+      if (!impBackdrop) return;
+      impBackdrop.classList.remove('hidden');
+      populateImportFolderSuggestions();
+
+      if (impDestInput && !preloaded && currentFile && currentFile.includes('/')) {
+        impDestInput.value = currentFile.split('/').slice(0, -1).join('/');
+      }
+      if (preloaded) {
+        setImportQueue(preloaded, ignoredCount);
+      } else {
+        setImportQueue([], 0);
+      }
+    }
+
+    function closeImportModal() {
+      if (impRunning) return;
+      impBackdrop?.classList.add('hidden');
+    }
+
+    async function runImportQueue() {
+      if (impRunning || !impQueue.length) return;
+      impRunning = true;
+      impStartBtn.disabled = true;
+      impProgressWrap?.classList.remove('hidden');
+      impResultEl?.classList.add('hidden');
+
+      const conflict = impConflictSel?.value || 'rename';
+      let created = 0, renamed = 0, skipped = 0, overwritten = 0, failed = 0;
+      const firstErrors = [];
+      let lastImportedPath = '';
+
+      for (let i = 0; i < impQueue.length; i++) {
+        const item = impQueue[i];
+        const targetRel = computeEffectiveImportPath(item);
+        const pct = Math.round(((i) / impQueue.length) * 100);
+        if (impProgressBar) impProgressBar.style.width = `${pct}%`;
+        impStartBtn.textContent = `Importando ${i + 1}/${impQueue.length}...`;
+
+        try {
+          const params = new URLSearchParams({ path: targetRel, conflict });
+          const res = await fetch(`/api/import?${params.toString()}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: item.file
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            failed++;
+            if (firstErrors.length < 3) firstErrors.push(`${targetRel}: ${data.error || 'HTTP ' + res.status}`);
+            continue;
+          }
+          if (data.skipped) {
+            skipped++;
+          } else {
+            lastImportedPath = data.path;
+            if (data.renamed) renamed++;
+            else if (data.overwritten) overwritten++;
+            else created++;
+          }
+        } catch {
+          failed++;
+          if (firstErrors.length < 3) firstErrors.push(`${targetRel}: error de red`);
+        }
+      }
+
+      if (impProgressBar) impProgressBar.style.width = '100%';
+      impRunning = false;
+
+      if (typeof refreshSidebarMetadata === 'function') await refreshSidebarMetadata();
+      if (typeof renderSidebar === 'function') renderSidebar();
+
+      const parts = [];
+      if (created) parts.push(`${created} creada(s)`);
+      if (renamed) parts.push(`${renamed} renombrada(s)`);
+      if (overwritten) parts.push(`${overwritten} sobrescrita(s)`);
+      if (skipped) parts.push(`${skipped} omitida(s)`);
+      if (failed) parts.push(`${failed} con error`);
+      if (impIgnoredCount) parts.push(`${impIgnoredCount} no-MD ignorada(s)`);
+
+      if (impResultEl) {
+        let msg = `✅ Resultado: ${parts.join(' · ') || 'sin cambios'}.`;
+        if (firstErrors.length) msg += ` Detalle: ${firstErrors.join(' | ')}`;
+        impResultEl.textContent = msg;
+        impResultEl.classList.remove('hidden');
+      }
+
+      impQueue = [];
+      impIgnoredCount = 0;
+      impStartBtn.textContent = 'Importar';
+      impStartBtn.disabled = true;
+
+      if (lastImportedPath && created + renamed + overwritten === 1) {
+        expandAncestors(lastImportedPath);
+        await loadDocument(lastImportedPath, true);
+        renderSidebar();
+      }
+    }
+
+    document.getElementById('imp-pick-files')?.addEventListener('click', () => impInputFiles?.click());
+    document.getElementById('imp-pick-folder')?.addEventListener('click', () => impInputFolder?.click());
+    document.getElementById('imp-close')?.addEventListener('click', closeImportModal);
+    document.getElementById('imp-cancel')?.addEventListener('click', closeImportModal);
+    document.getElementById('imp-start')?.addEventListener('click', runImportQueue);
+    impBackdrop?.addEventListener('click', (e) => { if (e.target === impBackdrop) closeImportModal(); });
+    impDestInput?.addEventListener('input', renderImportPreview);
+    impKeepRootChk?.addEventListener('change', renderImportPreview);
+
+    impInputFiles?.addEventListener('change', (e) => {
+      const { accepted, ignored } = collectFromFileList(e.target.files, false);
+      setImportQueue(accepted, ignored);
+      e.target.value = '';
+    });
+
+    impInputFolder?.addEventListener('change', (e) => {
+      const { accepted, ignored } = collectFromFileList(e.target.files, true);
+      setImportQueue(accepted, ignored);
+      e.target.value = '';
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && impBackdrop && !impBackdrop.classList.contains('hidden')) {
+        closeImportModal();
+      }
+    });
+
+    // Botón automático "↑ Importar" dentro del pie de la barra lateral izquierda
+    const leftSidebarEl = document.getElementById('left-sidebar');
+    if (leftSidebarEl && !document.getElementById('btn-import-md')) {
+      const hostFooter = leftSidebarEl.querySelector('.sb-footer') || leftSidebarEl;
+      const btnImport = document.createElement('button');
+      btnImport.type = 'button';
+      btnImport.id = 'btn-import-md';
+      btnImport.title = 'Importar archivos o carpetas Markdown (.md)';
+      btnImport.textContent = '↑ Importar';
+      btnImport.onclick = () => openImportModal();
+      hostFooter.appendChild(btnImport);
+    }
+
+    // Arrastrar y soltar archivos o carpetas .md sobre la barra lateral izquierda
+    if (leftSidebarEl) {
+      leftSidebarEl.addEventListener('dragover', (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+        e.preventDefault();
+        leftSidebarEl.classList.add('imp-drop-active');
+      });
+      leftSidebarEl.addEventListener('dragleave', (e) => {
+        if (!leftSidebarEl.contains(e.relatedTarget)) leftSidebarEl.classList.remove('imp-drop-active');
+      });
+      leftSidebarEl.addEventListener('drop', async (e) => {
+        leftSidebarEl.classList.remove('imp-drop-active');
+        if (!e.dataTransfer) return;
+        e.preventDefault();
+        const { accepted, ignored } = await collectFromDataTransfer(e.dataTransfer);
+        openImportModal(accepted, ignored);
+      });
+    }
+
+    // --- Selector de Plantillas (creación segura vía POST /api/import) ---
+    const BT3 = '```';
+    const MDMAP_TEMPLATES = [
+      {
+        id: 'cornell',
+        icon: '🎓',
+        name: 'Método Cornell',
+        desc: 'Claves, apuntes, resumen y autoevaluación para estudio.',
+        defaultSlug: 'apuntes-cornell',
+        build: (title, dateStr) => `---
+tags: [estudio, cornell]
+---
+# ${title}
+
+- **Fecha:** @${dateStr}
+- **Fuente / Asignatura:** 
+- **Estado de repaso:** {{Leído}} · {{Esquematizado}} · {{Dominado}}
+
+## Notas principales (Claves + Apuntes)
+
+| Claves / Preguntas | Apuntes de clase o lectura |
+| :--- | :--- |
+| ¿Cuál es la tesis o idea central? | Resume aquí la definición y el alcance ==principal==. |
+| ¿Qué conceptos o fórmulas son clave? | Enumera definiciones, relaciones o ejemplos concretos. |
+| ¿Qué objeciones o matices aparecen? | Anota comparaciones, dudas o casos límite. |
+
+## Resumen
+> Sintetiza en 3–5 líneas el núcleo de la lección con tus propias palabras.
+
+## Preguntas de autoevaluación y tareas
+- [ ] Responder de memoria las preguntas de la columna izquierda
+- [ ] Contrastar dudas con el material original >>ToDo#Pendiente
+`
+      },
+      {
+        id: 'blank',
+        icon: '📄',
+        name: 'Nota en blanco',
+        desc: 'Documento mínimo con título y cabecera de etiquetas.',
+        defaultSlug: 'nueva-nota',
+        build: (title) => `---
+tags: []
+---
+# ${title}
+
+`
+      },
+      {
+        id: 'kanban',
+        icon: '📋',
+        name: 'Tablero Kanban',
+        desc: 'Tres columnas listas para la vista Tablero y volcados >>.',
+        defaultSlug: 'tablero-kanban',
+        build: (title, dateStr) => `---
+tags: [kanban]
+---
+# ${title}
+
+## 📋 Pendiente
+- [ ] Primera tarea @${dateStr} {{Prioridad media}}
+
+## 🚀 En curso
+- [ ] Tarea activa con subtarea
+  - Paso siguiente concreto
+
+## ✅ Hecho
+- [x] Tablero creado
+`
+      },
+      {
+        id: 'reunion',
+        icon: '🤝',
+        name: 'Acta de reunión',
+        desc: 'Asistentes, orden del día, acuerdos y acciones.',
+        defaultSlug: 'reunion',
+        build: (title, dateStr) => `---
+tags: [reunion]
+---
+# ${title}
+
+- **Fecha:** @${dateStr}
+- **Asistentes:** 
+
+## Orden del día
+- Punto 1
+- Punto 2
+
+## Notas y decisiones
+- ==Decisión clave:== describir aquí el acuerdo.
+
+## Próximas acciones
+- [ ] Acción pendiente (responsable) >>ToDo#Pendiente
+`
+      },
+      {
+        id: 'diario',
+        icon: '🗓️',
+        name: 'Plan del día / ToDo',
+        desc: 'Prioridades, bloque horario y cierre de jornada.',
+        defaultSlug: 'plan-diario',
+        build: (title, dateStr) => `---
+tags: [diario, todo]
+---
+# ${title}
+
+- **Fecha:** @${dateStr}
+- **Enfoque:** {{Descanso}} · {{Energía alta}} · {{Revisión hecha}}
+
+## Imprescindibles (máx. 3)
+- [ ] ==Prioridad 1== @${dateStr} 09:00-10:30
+- [ ] Prioridad 2
+- [ ] Prioridad 3
+
+## Tareas rápidas / Volcados
+- [ ] Ejemplo: enviar acción a tablero >>kanban#Pendiente
+
+## Cierre del día
+- ¿Qué quedó resuelto?
+- ¿Qué pasa a mañana?
+`
+      },
+      {
+        id: 'presentacion',
+        icon: '🎬',
+        name: 'Presentación (Foco)',
+        desc: 'Estructura equilibrada para Mapa y Modo Foco H2.',
+        defaultSlug: 'presentacion',
+        build: (title) => `---
+tags: [presentacion]
+focusLevel: 2
+---
+# ${title}
+
+## 1. Contexto
+- Idea inicial clara y concisa
+- ==Dato clave== a destacar
+
+## 2. Desarrollo
+- Punto A
+  - Detalle breve
+- Punto B
+  - Ejemplo concreto
+
+## 3. Conclusiones
+- Resumen en dos líneas
+- Próximo paso: {{Confirmado}}
+`
+      },
+      {
+        id: 'htmlpage',
+        icon: '🌐',
+        name: 'Página HTML',
+        desc: 'Plantilla mode: page con bloque html-embed aislado.',
+        defaultSlug: 'pagina-html',
+        build: (title) => `---
+tags: [html]
+mode: page
+---
+${BT3}html-embed
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 32px; background: #f8fafc; color: #0f172a; }
+    .card { max-width: 720px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; border: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>${escapeHtml(title)}</h1>
+    <p>Edita este HTML y míralo en <strong>Vista Doc / Knit</strong>.</p>
+  </div>
+</body>
+</html>
+${BT3}
+`
+      }
+    ];
+
+    const tplBackdrop = document.getElementById('templates-backdrop');
+    const tplGridEl = document.getElementById('tpl-grid');
+    const tplFilenameEl = document.getElementById('tpl-filename');
+    const tplFolderListEl = document.getElementById('tpl-folder-list');
+    const tplStatusEl = document.getElementById('tpl-status');
+    const tplCreateBtn = document.getElementById('tpl-create');
+
+    let selectedTemplateId = 'cornell';
+    let tplCreating = false;
+
+    function getTodayFormattedES() {
+      const d = new Date();
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      return `${dd}-${mm}-${d.getFullYear()}`;
+    }
+
+    function setTplStatus(msg) {
+      if (!tplStatusEl) return;
+      if (!msg) {
+        tplStatusEl.classList.add('hidden');
+        tplStatusEl.textContent = '';
+        return;
+      }
+      tplStatusEl.textContent = msg;
+      tplStatusEl.classList.remove('hidden');
+    }
+
+    function getSuggestedTemplatePath(tpl) {
+      const baseFolder = currentFile && currentFile.includes('/')
+        ? currentFile.split('/').slice(0, -1).join('/') + '/'
+        : '';
+      const today = getTodayFormattedES();
+      const suffix = (tpl.id === 'diario' || tpl.id === 'reunion') ? `-${today}` : '';
+      return `${baseFolder}${tpl.defaultSlug}${suffix}`;
+    }
+
+    function renderTemplateCards() {
+      if (!tplGridEl) return;
+      tplGridEl.innerHTML = '';
+      for (const tpl of MDMAP_TEMPLATES) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'tpl-card' + (tpl.id === selectedTemplateId ? ' selected' : '');
+        card.innerHTML =
+          `<span class="tpl-card-title">${tpl.icon} ${escapeHtml(tpl.name)}</span>` +
+          `<span class="tpl-card-desc">${escapeHtml(tpl.desc)}</span>`;
+        card.onclick = () => {
+          selectedTemplateId = tpl.id;
+          renderTemplateCards();
+          if (tplFilenameEl) tplFilenameEl.value = getSuggestedTemplatePath(tpl);
+        };
+        tplGridEl.appendChild(card);
+      }
+    }
+
+    async function populateTemplateFolders() {
+      if (!tplFolderListEl) return;
+      try {
+        const res = await fetch('/api/files');
+        if (!res.ok) return;
+        const files = await res.json();
+        const folders = new Set();
+        files.forEach(entry => {
+          const p = typeof entry === 'string' ? entry : entry?.path;
+          if (!p || !p.includes('/')) return;
+          const parts = p.split('/').slice(0, -1);
+          let acc = '';
+          for (const part of parts) {
+            acc = acc ? `${acc}/${part}` : part;
+            folders.add(`${acc}/`);
+          }
+        });
+        tplFolderListEl.innerHTML = '';
+        [...folders].sort().forEach(f => {
+          const opt = document.createElement('option');
+          opt.value = f;
+          tplFolderListEl.appendChild(opt);
+        });
+      } catch {}
+    }
+
+    function openTemplatesModal() {
+      if (typeof closeCommandPalette === 'function') closeCommandPalette();
+      if (!tplBackdrop) return;
+      setTplStatus('');
+      renderTemplateCards();
+      populateTemplateFolders();
+      const tpl = MDMAP_TEMPLATES.find(t => t.id === selectedTemplateId) || MDMAP_TEMPLATES[0];
+      if (tplFilenameEl) tplFilenameEl.value = getSuggestedTemplatePath(tpl);
+      tplBackdrop.classList.remove('hidden');
+      setTimeout(() => {
+        tplFilenameEl?.focus();
+        tplFilenameEl?.select();
+      }, 30);
+    }
+
+    function closeTemplatesModal() {
+      if (tplCreating) return;
+      tplBackdrop?.classList.add('hidden');
+    }
+
+    async function createNoteFromSelectedTemplate() {
+      if (tplCreating) return;
+      const tpl = MDMAP_TEMPLATES.find(t => t.id === selectedTemplateId) || MDMAP_TEMPLATES[0];
+      let relPath = String(tplFilenameEl?.value || '')
+        .replace(/\\/g, '/')
+        .replace(/^\/+/, '')
+        .trim();
+
+      if (!relPath || relPath.endsWith('/')) {
+        setTplStatus('⚠️ Escribe un nombre de nota válido.');
+        return;
+      }
+      if (!/\.md$/i.test(relPath)) relPath += '.md';
+
+      const baseName = relPath.split('/').pop().replace(/\.md$/i, '');
+      const title = baseName.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      const content = tpl.build(title, getTodayFormattedES());
+
+      tplCreating = true;
+      if (tplCreateBtn) tplCreateBtn.disabled = true;
+      setTplStatus('Creando nota...');
+
+      try {
+        const res = await fetch(`/api/import?path=${encodeURIComponent(relPath)}&conflict=rename`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: new Blob([content], { type: 'text/markdown;charset=utf-8' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          setTplStatus(`⚠️ ${data.error || 'No se pudo crear la nota'}`);
+          return;
+        }
+        tplCreating = false;
+        closeTemplatesModal();
+        if (typeof refreshSidebarMetadata === 'function') await refreshSidebarMetadata();
+        expandAncestors(data.path);
+        await loadDocument(data.path, true);
+        if (typeof renderSidebar === 'function') renderSidebar();
+        closeMobileDrawers();
+      } catch {
+        setTplStatus('⚠️ Error de red al crear la nota.');
+      } finally {
+        tplCreating = false;
+        if (tplCreateBtn) tplCreateBtn.disabled = false;
+      }
+    }
+
+    document.getElementById('tpl-close')?.addEventListener('click', closeTemplatesModal);
+    document.getElementById('tpl-cancel')?.addEventListener('click', closeTemplatesModal);
+    document.getElementById('tpl-create')?.addEventListener('click', createNoteFromSelectedTemplate);
+    tplBackdrop?.addEventListener('click', (e) => { if (e.target === tplBackdrop) closeTemplatesModal(); });
+    tplFilenameEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        createNoteFromSelectedTemplate();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && tplBackdrop && !tplBackdrop.classList.contains('hidden')) {
+        closeTemplatesModal();
+      }
+    });
+
+    // Botón "📑 Plantillas" en el pie de la barra lateral izquierda
+    if (leftSidebarEl && !document.getElementById('btn-open-templates')) {
+      const hostFooter = leftSidebarEl.querySelector('.sb-footer') || leftSidebarEl;
+      const btnTpl = document.createElement('button');
+      btnTpl.type = 'button';
+      btnTpl.id = 'btn-open-templates';
+      btnTpl.title = 'Crear una nueva nota desde plantilla (Cornell, Kanban...)';
+      btnTpl.textContent = '📑 Plantillas';
+      btnTpl.onclick = () => openTemplatesModal();
+      hostFooter.appendChild(btnTpl);
+    }
+
 
     function mergeStateIntoFrontmatter(md) {
       const fmMatch = md.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
@@ -3223,6 +4770,8 @@
       const { bodyHtml, tocHtml } = compileKnitHtml(raw);
       document.getElementById('knit-body').innerHTML = bodyHtml;
       document.getElementById('knit-toc-list').innerHTML = tocHtml || '<small style="color:var(--text-muted)">Sin encabezados</small>';
+      enhanceKnitAttachments(document.getElementById('knit-body'));
+
     }
 
     // Acciones delegadas de los botones del marco html-embed
@@ -3289,6 +4838,7 @@
         img.onclick = () => window.open(p, '_blank');
         drawer.appendChild(img);
       }
+      renderNoteAttachmentsDrawer(md);
     }
 
     function render(forceFit = false, configChanged = false) {
@@ -4886,7 +6436,6 @@
     };
 
     document.getElementById('btn-rename-file').onclick = async () => {
-      if (currentFile === 'doc.md') return alert('El archivo base doc.md no se puede renombrar.');
       const newName = prompt('Nuevo nombre o ruta (ej. carpeta/nota.md):', currentFile);
       if (!newName || newName === currentFile) return;
       const res = await fetch(`/api/rename?old=${encodeURIComponent(currentFile)}&new=${encodeURIComponent(newName)}`, {
@@ -4901,7 +6450,7 @@
     };
 
     document.getElementById('btn-del-file').onclick = async () => {
-      if (currentFile === 'doc.md' || currentFile === INDEX_MAP_FILE) {
+      if (currentFile === INDEX_MAP_FILE) {
         return alert('Este archivo no se puede eliminar.');
       }
       if (!confirm(`¿Seguro que quieres eliminar "${currentFile}"?`)) return;
@@ -5289,6 +6838,7 @@
       // Editor
       { group: 'Editor', name: '🔍 Buscar y Reemplazar en la nota', action: () => openFindBar(false) },
       { group: 'Editor', name: '🌐 Buscar en todos los documentos (Ctrl+Shift+F)', action: () => openGlobalSearch() },
+      { group: 'Editor', name: '📎 Adjuntar archivo (PDF, Docs, etc.)', action: () => document.getElementById('btn-upload-att')?.click() },     
       { group: 'Editor', name: '📐 Plegar / Desplegar sección actual (Alt+Q)', action: () => toggleFoldAtLine(cm.getCursor().line) },
       { group: 'Editor', name: '📦 Plegar bloques principales ## (Shift+Alt+Q)', action: () => foldAllLevel2Headings() },
       { group: 'Editor', name: '📂 Desplegar todo el documento', action: () => unfoldAllSections() },
@@ -5298,6 +6848,8 @@
       // Archivo y Tema
       { group: 'Archivo', name: '➕ Crear nueva nota', action: () => document.getElementById('btn-new-file').click() },
       { group: 'Archivo', name: '✏️ Renombrar nota actual', action: () => document.getElementById('btn-rename-file').click() },
+      { group: 'Archivo', name: '📥 Importar archivos o carpetas Markdown (.md)', action: () => openImportModal() },
+      { group: 'Archivo', name: '📑 Nueva nota desde plantilla (Cornell, Kanban...)', action: () => openTemplatesModal() },
       { group: 'Archivo', name: '🌓 Cambiar Tema Oscuro / Claro', action: () => toggleTheme() },
 
       // Exportar

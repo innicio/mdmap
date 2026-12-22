@@ -59,7 +59,7 @@ app.disable('x-powered-by');
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader(
     'Content-Security-Policy',
@@ -70,7 +70,7 @@ app.use((req, res, next) => {
       "font-src 'self' data:",
       "img-src 'self' data: blob:",
       "connect-src 'self'",
-      "frame-ancestors 'none'",
+      "frame-ancestors 'self'",
       "base-uri 'self'"
     ].join('; ')
   );
@@ -119,10 +119,13 @@ function getUserDirs(userId) {
   if (!safeId) throw new Error('ID de usuario inválido');
   const contentRoot = path.join(CONTENT_DIR, safeId);
   const imagesRoot = path.join(IMAGES_DIR, safeId);
+  const attachmentsRoot = path.join(imagesRoot, '_attachments');
   fs.mkdirSync(contentRoot, { recursive: true });
   fs.mkdirSync(imagesRoot, { recursive: true });
-  return { contentRoot, imagesRoot };
+  fs.mkdirSync(attachmentsRoot, { recursive: true });
+  return { contentRoot, imagesRoot, attachmentsRoot };
 }
+
 
 function resolveSafeMdPath(userId, relPathRaw) {
   const { contentRoot } = getUserDirs(userId);
@@ -178,12 +181,16 @@ function walkMarkdownFiles(dir, baseDir) {
 }
 
 function ensureUserWelcomeDoc(userId, username) {
-  const target = resolveSafeMdPath(userId, 'doc.md');
-  if (target && !fs.existsSync(target.resolved)) {
-    const welcome = `---\ntags: [inicio]\nmarkmap:\n  layout: tree\n  theme: classic\n---\n# Bienvenido a mdmap, ${username}\n\n## Primeros pasos\n- Crea nuevas notas desde el panel izquierdo\n- Usa la barra derecha para cambiar tema, layout y exportar\n`;
-    fs.writeFileSync(target.resolved, welcome, 'utf8');
+  const { contentRoot } = getUserDirs(userId);
+  const existing = walkMarkdownFiles(contentRoot, contentRoot);
+  if (existing.length > 0) return;
+  // Mantén aquí la creación de la nota inicial solo para cuentas recién creadas
+  const target = path.join(contentRoot, 'bienvenida.md');
+  if (!fs.existsSync(target)) {
+    fs.writeFileSync(target, `# Bienvenido, ${username}\n\nEmpieza escribiendo aquí o usa **📑 Plantillas**.\n`, 'utf8');
   }
 }
+
 
 // ============================================================================
 // 4. Rutas públicas (Auth, PWA icon y estáticos no sensibles)
@@ -238,6 +245,9 @@ app.get('/api/pwa-icon', (req, res) => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#16171b"/><circle cx="30" cy="50" r="10" fill="#7c6cf6"/><circle cx="72" cy="30" r="8" fill="#34d399"/><circle cx="72" cy="70" r="8" fill="#38bdf8"/><path d="M39 46 L65 33 M39 54 L65 67" stroke="#e4e6eb" stroke-width="5" stroke-linecap="round"/></svg>`;
   res.type('image/svg+xml').send(svg);
 });
+
+app.get('/favicon.ico', (req, res) => res.redirect(302, '/api/pwa-icon?size=64'));
+
 
 // Proteger explícitamente la app principal antes de servir public/
 app.get(['/', '/index.html'], auth.requireAuth, (req, res) => {
@@ -748,6 +758,364 @@ app.post('/api/images', auth.requireAuth, (req, res) => {
   fs.writeFileSync(target.resolved, buf);
   res.type('text/plain').send(target.safeName);
 });
+
+// ============================================================================
+// 6b. API de Archivos Adjuntos (25 MB máx., aislado por usuario en _attachments)
+// ============================================================================
+const MAX_ATT_BYTES = 25 * 1024 * 1024; // 25 MB
+const ALLOWED_ATT_EXT = new Set([
+  // Documentos y datos
+  '.pdf', '.doc', '.docx', '.odt', '.rtf', '.txt', '.md', '.csv', '.tsv',
+  '.xls', '.xlsx', '.ods', '.ppt', '.pptx', '.odp', '.epub', '.tex', '.bib',
+  '.json', '.xml', '.yaml', '.yml', '.ics', '.kml', '.gpx',
+  // Imágenes (enlazables como archivo)
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg',
+  // Audio y vídeo
+  '.mp3', '.wav', '.ogg', '.m4a', '.flac', '.mp4', '.webm', '.mov',
+  // Comprimidos
+  '.zip', '.7z', '.tar', '.gz', '.rar'
+]);
+// Tipos seguros para abrir inline; el resto (.svg, .xml, .json, etc.) fuerza descarga
+const INLINE_ATT_EXT = new Set([
+  '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp',
+  '.mp3', '.wav', '.ogg', '.m4a', '.flac', '.mp4', '.webm'
+]);
+
+function sanitizeAttachmentName(rawName) {
+  const base = path.basename(String(rawName || '')).trim();
+  if (!base) return null;
+  const ext = path.extname(base).toLowerCase();
+  if (!ext || !ALLOWED_ATT_EXT.has(ext)) return null;
+  const stemRaw = base.slice(0, base.length - ext.length);
+  const stemClean = foldSpanishAccents(stemRaw)
+    .replace(/ñ/g, 'n').replace(/Ñ/g, 'N')
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .slice(0, 100);
+  return `${stemClean || 'archivo'}${ext}`;
+}
+
+function resolveUniqueAttachmentTarget(userId, rawName) {
+  const { attachmentsRoot } = getUserDirs(userId);
+  const cleanName = sanitizeAttachmentName(rawName);
+  if (!cleanName) return null;
+
+  const ext = path.extname(cleanName).toLowerCase();
+  const stem = cleanName.slice(0, cleanName.length - ext.length);
+  let safeName = cleanName;
+  let counter = 2;
+  while (fs.existsSync(path.join(attachmentsRoot, safeName))) {
+    safeName = `${stem}-${counter}${ext}`;
+    counter++;
+  }
+
+  const resolved = path.resolve(attachmentsRoot, safeName);
+  if (!resolved.startsWith(attachmentsRoot + path.sep)) return null;
+  return { resolved, safeName, ext };
+}
+
+function resolveExistingAttachment(userId, rawName) {
+  const { attachmentsRoot } = getUserDirs(userId);
+  const base = path.basename(String(rawName || ''));
+  if (!base || !/^[a-zA-Z0-9._-]+$/.test(base)) return null;
+  const ext = path.extname(base).toLowerCase();
+  if (!ALLOWED_ATT_EXT.has(ext)) return null;
+  const resolved = path.resolve(attachmentsRoot, base);
+  if (!resolved.startsWith(attachmentsRoot + path.sep)) return null;
+  return { resolved, safeName: base, ext };
+}
+
+app.get('/api/attachments', auth.requireAuth, (req, res) => {
+  try {
+    const { attachmentsRoot } = getUserDirs(req.user.id);
+    const list = fs.readdirSync(attachmentsRoot)
+      .filter((f) => {
+        if (f.startsWith('.tmp-')) return false;
+        const ext = path.extname(f).toLowerCase();
+        return ALLOWED_ATT_EXT.has(ext);
+      })
+      .map((name) => {
+        const stat = fs.statSync(path.join(attachmentsRoot, name));
+        if (!stat.isFile()) return null;
+        const ext = path.extname(name).toLowerCase();
+        return {
+          name,
+          size: stat.size,
+          mtime: stat.mtimeMs,
+          ext,
+          isPdf: ext === '.pdf',
+          url: `/api/attachments/${encodeURIComponent(name)}`
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.mtime - a.mtime);
+    res.json(list);
+  } catch (err) {
+    res.status(500).json({ error: 'Error al listar adjuntos' });
+  }
+});
+
+app.post('/api/attachments', auth.requireAuth, (req, res) => {
+  const target = resolveUniqueAttachmentTarget(req.user.id, req.query.name);
+  if (!target) {
+    return res.status(400).json({ error: 'Nombre o extensión de archivo no permitida' });
+  }
+
+  const contentType = String(req.headers['content-type'] || '').toLowerCase();
+  if (contentType.startsWith('text/plain') || contentType.startsWith('application/json')) {
+    return res.status(415).json({ error: 'Envía el archivo como application/octet-stream' });
+  }
+
+  const declaredLen = Number(req.headers['content-length'] || 0);
+  if (declaredLen > MAX_ATT_BYTES) {
+    return res.status(413).json({ error: 'El archivo supera el límite de 25 MB' });
+  }
+
+  const { attachmentsRoot } = getUserDirs(req.user.id);
+  const tmpName = `.tmp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const tmpPath = path.join(attachmentsRoot, tmpName);
+  const ws = fs.createWriteStream(tmpPath);
+
+  let received = 0;
+  let done = false;
+
+  const cleanupTmp = () => {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {}
+  };
+
+  const fail = (status, msg) => {
+    if (done) return;
+    done = true;
+    try { ws.destroy(); } catch {}
+    cleanupTmp();
+    res.status(status).json({ error: msg });
+  };
+
+  ws.on('error', () => fail(500, 'No se pudo guardar el archivo en disco'));
+  req.on('error', () => fail(400, 'Transmisión interrumpida'));
+  req.on('aborted', () => fail(400, 'Subida cancelada'));
+
+  req.on('data', (chunk) => {
+    if (done) return;
+    received += chunk.length;
+    if (received > MAX_ATT_BYTES) {
+      fail(413, 'El archivo supera el límite de 25 MB');
+      try { req.destroy(); } catch {}
+      return;
+    }
+    if (!ws.write(chunk)) {
+      req.pause();
+      ws.once('drain', () => { if (!done) req.resume(); });
+    }
+  });
+
+  req.on('end', () => {
+    if (done) return;
+    ws.end(() => {
+      if (done) return;
+      if (received === 0) {
+        fail(400, 'El archivo está vacío');
+        return;
+      }
+      try {
+        fs.renameSync(tmpPath, target.resolved);
+        done = true;
+        res.json({
+          name: target.safeName,
+          size: received,
+          ext: target.ext,
+          isPdf: target.ext === '.pdf',
+          url: `/api/attachments/${encodeURIComponent(target.safeName)}`
+        });
+      } catch {
+        fail(500, 'Error al finalizar el guardado del archivo');
+      }
+    });
+  });
+});
+
+app.get('/api/attachments/:name', auth.requireAuth, (req, res) => {
+  const target = resolveExistingAttachment(req.user.id, req.params.name);
+  if (!target || !fs.existsSync(target.resolved)) {
+    return res.status(404).send('Adjunto no encontrado');
+  }
+
+  const forceDownload = req.query.dl === '1';
+  const serveInline = !forceDownload && INLINE_ATT_EXT.has(target.ext);
+
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.setHeader(
+    'Content-Disposition',
+    `${serveInline ? 'inline' : 'attachment'}; filename="${target.safeName}"`
+  );
+  res.sendFile(target.resolved);
+});
+
+app.delete('/api/attachments/:name', auth.requireAuth, (req, res) => {
+  const target = resolveExistingAttachment(req.user.id, req.params.name);
+  if (!target || !fs.existsSync(target.resolved)) {
+    return res.status(404).json({ error: 'Adjunto no encontrado' });
+  }
+  try {
+    fs.unlinkSync(target.resolved);
+    res.json({ ok: true, name: target.safeName });
+  } catch {
+    res.status(500).json({ error: 'No se pudo eliminar el adjunto' });
+  }
+});
+
+// ============================================================================
+// 6c. API de Importación de Archivos y Carpetas Markdown (aislado por usuario)
+// ============================================================================
+const MAX_IMPORT_BYTES = 10 * 1024 * 1024; // 10 MB por archivo Markdown
+const MAX_IMPORT_DEPTH = 12;
+const ALLOWED_IMPORT_EXT = new Set(['.md', '.markdown']);
+
+function sanitizeImportRelPath(rawPath) {
+  const normalized = String(rawPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!normalized) return null;
+
+  const rawSegments = normalized.split('/').filter(Boolean);
+  if (!rawSegments.length || rawSegments.length > MAX_IMPORT_DEPTH) return null;
+
+  const cleanSegments = [];
+  for (let i = 0; i < rawSegments.length; i++) {
+    let seg = rawSegments[i]
+      .replace(/[\x00-\x1f<>:"|?*]/g, '_')
+      .trim()
+      .replace(/\s+/g, ' ');
+
+    if (!seg || seg === '.' || seg === '..' || seg.startsWith('.')) return null;
+
+    if (i === rawSegments.length - 1) {
+      const ext = path.extname(seg).toLowerCase();
+      if (!ALLOWED_IMPORT_EXT.has(ext)) return null;
+      const stem = seg.slice(0, seg.length - ext.length).replace(/\.+$/, '').trim();
+      if (!stem) return null;
+      seg = `${stem}.md`;
+    } else {
+      seg = seg.replace(/\.+$/, '').trim();
+      if (!seg) return null;
+    }
+
+    cleanSegments.push(seg);
+  }
+
+  return cleanSegments.join('/');
+}
+
+function resolveImportTarget(userId, rawPath, conflictMode = 'rename') {
+  const { contentRoot } = getUserDirs(userId);
+  const rootResolved = path.resolve(contentRoot);
+  const cleanRel = sanitizeImportRelPath(rawPath);
+  if (!cleanRel) return null;
+
+  let finalRel = cleanRel;
+  let resolved = path.resolve(rootResolved, finalRel);
+  if (!resolved.startsWith(rootResolved + path.sep)) return null;
+
+  const exists = fs.existsSync(resolved);
+  if (exists && conflictMode === 'rename') {
+    const dir = path.posix.dirname(cleanRel);
+    const base = path.posix.basename(cleanRel, '.md');
+    let counter = 2;
+    do {
+      const candidateName = `${base}-${counter}.md`;
+      finalRel = dir === '.' ? candidateName : `${dir}/${candidateName}`;
+      resolved = path.resolve(rootResolved, finalRel);
+      counter++;
+    } while (fs.existsSync(resolved) && counter < 10000);
+    if (!resolved.startsWith(rootResolved + path.sep)) return null;
+  }
+
+  return { resolved, cleanRel, finalRel, exists };
+}
+
+app.post('/api/import', auth.requireAuth, (req, res) => {
+  const conflictRaw = String(req.query.conflict || 'rename').toLowerCase();
+  const conflictMode = ['rename', 'overwrite', 'skip'].includes(conflictRaw) ? conflictRaw : 'rename';
+
+  const contentType = String(req.headers['content-type'] || '').toLowerCase();
+  if (contentType.startsWith('text/plain') || contentType.startsWith('application/json')) {
+    return res.status(415).json({ error: 'Envía el archivo como application/octet-stream' });
+  }
+
+  const target = resolveImportTarget(req.user.id, req.query.path, conflictMode);
+  if (!target) {
+    req.resume();
+    return res.status(400).json({ error: 'Ruta o extensión no válida (solo .md o .markdown sin archivos ocultos)' });
+  }
+
+  if (target.exists && conflictMode === 'skip') {
+    req.resume();
+    return res.json({
+      ok: true,
+      path: target.cleanRel,
+      renamed: false,
+      skipped: true,
+      overwritten: false,
+      size: 0
+    });
+  }
+
+  const declaredLen = Number(req.headers['content-length'] || 0);
+  if (declaredLen > MAX_IMPORT_BYTES) {
+    req.resume();
+    return res.status(413).json({ error: 'El archivo Markdown supera el límite de 10 MB' });
+  }
+
+  const chunks = [];
+  let received = 0;
+  let done = false;
+
+  const fail = (status, msg) => {
+    if (done) return;
+    done = true;
+    res.status(status).json({ error: msg });
+  };
+
+  req.on('error', () => fail(400, 'Transmisión interrumpida'));
+  req.on('aborted', () => fail(400, 'Subida cancelada'));
+
+  req.on('data', (chunk) => {
+    if (done) return;
+    received += chunk.length;
+    if (received > MAX_IMPORT_BYTES) {
+      fail(413, 'El archivo Markdown supera el límite de 10 MB');
+      try { req.destroy(); } catch {}
+      return;
+    }
+    chunks.push(chunk);
+  });
+
+  req.on('end', () => {
+    if (done) return;
+    try {
+      const buf = Buffer.concat(chunks);
+      if (buf.includes(0)) {
+        return fail(400, 'El archivo parece binario y no Markdown de texto');
+      }
+      fs.mkdirSync(path.dirname(target.resolved), { recursive: true });
+      fs.writeFileSync(target.resolved, buf);
+      done = true;
+      res.json({
+        ok: true,
+        path: target.finalRel,
+        renamed: target.finalRel !== target.cleanRel,
+        skipped: false,
+        overwritten: target.exists && conflictMode === 'overwrite',
+        size: buf.length
+      });
+    } catch {
+      fail(500, 'No se pudo guardar el archivo importado');
+    }
+  });
+});
+
 
 // Ruta protegida para servir imágenes únicamente del usuario autenticado
 app.get('/images/:filename', auth.requireAuth, (req, res) => {
