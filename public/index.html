@@ -506,6 +506,80 @@
       border: 1px solid var(--border); cursor: pointer; background: #fff;
     }
 
+    /* --- Botón compacto y paleta rápida de subrayado en #keyboard-toolbar --- */
+    #btn-kb-highlight {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-weight: 700;
+      position: relative;
+    }
+    #btn-kb-highlight .kb-hl-label {
+      padding: 0 4px;
+      border-radius: 4px;
+      border-bottom: 3px solid var(--kb-hl-accent, #facc15);
+      line-height: 1.25;
+    }
+    #btn-kb-highlight.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    #kb-hl-popover {
+      position: fixed;
+      z-index: 165;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 7px 9px;
+      max-width: calc(100vw - 16px);
+      box-sizing: border-box;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-primary);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+    }
+    #kb-hl-popover.hidden { display: none !important; }
+
+    .kb-hl-opt-btn {
+      height: 26px;
+      min-width: 26px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-normal);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .kb-hl-opt-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .kb-hl-swatch {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+      transition: transform 0.12s ease;
+    }
+    .kb-hl-swatch:hover { transform: scale(1.12); }
+    .kb-hl-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+    }
+
+
     /* Modo Presentación en vivo */
     body.presentation-mode #app-header,
     body.presentation-mode #left-sidebar,
@@ -3027,6 +3101,229 @@
     });
 
     refreshHighlightPickerUI();
+    
+    // --- Botón compacto y paleta rápida de subrayado en #keyboard-toolbar ---
+    let kbHlBtnEl = null;
+    let kbHlPopoverEl = null;
+
+    function updateKbHighlightIndicator(spec = '') {
+      if (!kbHlBtnEl) return;
+      const effective = normalizeHighlightSpec(spec) || getEffectiveHighlightDefault(cm.getValue());
+      const color = HIGHLIGHT_PALETTE[effective]?.swatch || normalizeHexColor(effective) || '#facc15';
+      kbHlBtnEl.style.setProperty('--kb-hl-accent', color);
+    }
+
+    function closeKbHighlightPopover() {
+      if (kbHlPopoverEl) kbHlPopoverEl.classList.add('hidden');
+      if (kbHlBtnEl) kbHlBtnEl.classList.remove('active');
+    }
+
+    function positionKbHighlightPopover() {
+      if (!kbHlBtnEl || !kbHlPopoverEl || kbHlPopoverEl.classList.contains('hidden')) return;
+      const btnRect = kbHlBtnEl.getBoundingClientRect();
+      const popRect = kbHlPopoverEl.getBoundingClientRect();
+
+      let top = btnRect.top - popRect.height - 8;
+      if (top < 8) top = btnRect.bottom + 8;
+
+      let left = btnRect.left + btnRect.width / 2 - popRect.width / 2;
+      left = Math.max(8, Math.min(left, window.innerWidth - popRect.width - 8));
+
+      kbHlPopoverEl.style.top = `${Math.round(top)}px`;
+      kbHlPopoverEl.style.left = `${Math.round(left)}px`;
+    }
+
+    function applyQuickHighlight(colorKey) {
+      if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) return;
+      const isRemove = colorKey === '__remove__';
+      const sel = cm.getSelection();
+
+      // 1. Con texto seleccionado
+      if (sel) {
+        const lead = (sel.match(/^(\s*)/) || ['', ''])[1];
+        const trail = (sel.match(/(\s*)$/) || ['', ''])[1];
+        const core = sel.slice(lead.length, sel.length - trail.length);
+        if (!core) {
+          cm.focus();
+          return;
+        }
+
+        let from = cm.getCursor('from');
+        let to = cm.getCursor('to');
+        let alreadyWrapped = false;
+        let innerText = core;
+
+        const ownMatch = core.match(/^==([\s\S]+)==$/);
+        if (ownMatch && !ownMatch[1].includes('==')) {
+          alreadyWrapped = true;
+          innerText = parseHighlightContent(ownMatch[1]).text;
+        } else if (!lead && !trail && from.line === to.line) {
+          const lineTxt = cm.getLine(from.line) || '';
+          if (lineTxt.slice(Math.max(0, from.ch - 2), from.ch) === '==' &&
+              lineTxt.slice(to.ch, to.ch + 2) === '==') {
+            alreadyWrapped = true;
+            from = { line: from.line, ch: from.ch - 2 };
+            to = { line: to.line, ch: to.ch + 2 };
+            innerText = parseHighlightContent(core).text;
+          }
+        }
+
+        if (isRemove) {
+          if (alreadyWrapped) cm.replaceRange(`${lead}${innerText}${trail}`, from, to);
+          cm.focus();
+          return;
+        }
+
+        const prefix = colorKey ? `${colorKey}:` : '';
+        cm.replaceRange(`${lead}==${prefix}${innerText}==${trail}`, from, to);
+        updateKbHighlightIndicator(colorKey);
+        cm.focus();
+        return;
+      }
+
+      // 2. Sin selección: si el cursor está dentro de ==...== en la línea actual, actualizar o quitar
+      const cur = cm.getCursor();
+      const lineTxt = cm.getLine(cur.line) || '';
+      const spanRe = /==([^=\n]+?)==/g;
+      let match;
+      let hit = null;
+      while ((match = spanRe.exec(lineTxt)) !== null) {
+        const start = match.index;
+        const end = start + match[0].length;
+        if (cur.ch >= start && cur.ch <= end) {
+          hit = { start, end, inner: match[1] };
+          break;
+        }
+      }
+
+      if (hit) {
+        const cleanInner = parseHighlightContent(hit.inner).text;
+        const replacement = isRemove ? cleanInner : `==${colorKey ? colorKey + ':' : ''}${cleanInner}==`;
+        cm.replaceRange(replacement, { line: cur.line, ch: hit.start }, { line: cur.line, ch: hit.end });
+        cm.setCursor({ line: cur.line, ch: hit.start + replacement.length });
+        if (!isRemove) updateKbHighlightIndicator(colorKey);
+        cm.focus();
+        return;
+      }
+
+      if (isRemove) {
+        cm.focus();
+        return;
+      }
+
+      // 3. Insertar delimitadores vacíos y situar cursor dentro
+      const open = colorKey ? `==${colorKey}:` : '==';
+      cm.replaceRange(`${open}==`, cur, cur);
+      cm.setCursor({ line: cur.line, ch: cur.ch + open.length });
+      updateKbHighlightIndicator(colorKey);
+      cm.focus();
+    }
+
+    function initKbHighlightToolbar() {
+      const kbToolbar = document.getElementById('keyboard-toolbar');
+      if (!kbToolbar || document.getElementById('btn-kb-highlight')) return;
+
+      kbHlBtnEl = document.createElement('button');
+      kbHlBtnEl.type = 'button';
+      kbHlBtnEl.id = 'btn-kb-highlight';
+      kbHlBtnEl.title = 'Subrayar texto (==texto== o ==color:texto==)';
+      kbHlBtnEl.innerHTML = '<span class="kb-hl-label">==</span>';
+
+      // Evitar que pulsar el botón quite el foco a CodeMirror
+      kbHlBtnEl.addEventListener('mousedown', (e) => e.preventDefault());
+      kbHlBtnEl.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const willOpen = kbHlPopoverEl.classList.contains('hidden');
+        if (!willOpen) {
+          closeKbHighlightPopover();
+          return;
+        }
+        updateKbHighlightIndicator();
+        kbHlPopoverEl.classList.remove('hidden');
+        kbHlBtnEl.classList.add('active');
+        positionKbHighlightPopover();
+      });
+
+      kbToolbar.appendChild(kbHlBtnEl);
+
+      kbHlPopoverEl = document.createElement('div');
+      kbHlPopoverEl.id = 'kb-hl-popover';
+      kbHlPopoverEl.className = 'hidden';
+      kbHlPopoverEl.setAttribute('role', 'toolbar');
+      kbHlPopoverEl.setAttribute('aria-label', 'Colores de subrayado');
+      kbHlPopoverEl.addEventListener('mousedown', (e) => e.preventDefault());
+
+      // Opción 1: Subrayado con color por defecto (==texto==)
+      const defBtn = document.createElement('button');
+      defBtn.type = 'button';
+      defBtn.className = 'kb-hl-opt-btn';
+      defBtn.title = 'Subrayado por defecto (==texto==)';
+      defBtn.textContent = '==';
+      defBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyQuickHighlight('');
+        closeKbHighlightPopover();
+      });
+      kbHlPopoverEl.appendChild(defBtn);
+
+      const sep1 = document.createElement('span');
+      sep1.className = 'kb-hl-sep';
+      kbHlPopoverEl.appendChild(sep1);
+
+      // Opción 2: Colores individuales (==color:texto==)
+      for (const [key, meta] of Object.entries(HIGHLIGHT_PALETTE)) {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = 'kb-hl-swatch';
+        sw.style.backgroundColor = meta.swatch;
+        sw.title = `${meta.label} (==${key}:texto==)`;
+        sw.setAttribute('aria-label', `Subrayar en ${meta.label}`);
+        sw.addEventListener('click', (e) => {
+          e.stopPropagation();
+          applyQuickHighlight(key);
+          closeKbHighlightPopover();
+        });
+        kbHlPopoverEl.appendChild(sw);
+      }
+
+      const sep2 = document.createElement('span');
+      sep2.className = 'kb-hl-sep';
+      kbHlPopoverEl.appendChild(sep2);
+
+      // Opción 3: Quitar subrayado
+      const remBtn = document.createElement('button');
+      remBtn.type = 'button';
+      remBtn.className = 'kb-hl-opt-btn';
+      remBtn.title = 'Quitar subrayado';
+      remBtn.textContent = '✕';
+      remBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyQuickHighlight('__remove__');
+        closeKbHighlightPopover();
+      });
+      kbHlPopoverEl.appendChild(remBtn);
+
+      document.body.appendChild(kbHlPopoverEl);
+      updateKbHighlightIndicator();
+
+      // Cerrar al tocar fuera, pulsar Esc, desplazar la barra o redimensionar
+      document.addEventListener('pointerdown', (e) => {
+        if (kbHlPopoverEl.classList.contains('hidden')) return;
+        if (kbHlPopoverEl.contains(e.target) || kbHlBtnEl.contains(e.target)) return;
+        closeKbHighlightPopover();
+      });
+      kbToolbar.addEventListener('scroll', closeKbHighlightPopover, { passive: true });
+      window.addEventListener('resize', closeKbHighlightPopover);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !kbHlPopoverEl.classList.contains('hidden')) {
+          closeKbHighlightPopover();
+        }
+      });
+    }
+
+    initKbHighlightToolbar();
+
 
 
     const MM_SHADOW_STYLE_ID = 'mdmap-interactive-shadow-css';
@@ -6727,12 +7024,12 @@ ${BT3}
       const content = await fetch(`/api/content?file=${encodeURIComponent(filename)}`).then(r => r.text());
       contentCache = content;
       cm.setValue(content);
-      refreshHighlightPickerUI();
       cm.clearHistory();
       restoreFoldStateForFile(filename);
       isLoadingFile = false;
       setStatus('Guardado', 'saved');
       render(true, false);
+      refreshHighlightPickerUI();
     }
 
     // --- Enlaces internos entre notas (.md) del mismo usuario ---
@@ -6761,7 +7058,7 @@ ${BT3}
       if (!anchor) return;
 
       const href = (anchor.getAttribute('href') || anchor.getAttribute('xlink:href')).trim();
-      if (/^(https?:|mailto:|tel:|#|\/images\/)/i.test(href)) return;
+      if (/^(https?:|mailto:|tel:|#|\/images\/|\/api\/attachments\/)/i.test(href)) return;
 
       // Si no tiene extensión (ej. [Tema](filosofia/etica)), añadir .md automáticamente
       const normalizedHref = /\.[a-z0-9]+$/i.test(href.split('#')[0].split('?')[0]) ? href : `${href}.md`;
@@ -7796,6 +8093,7 @@ ${BT3}
       '#editor-breadcrumbs',
       '#find-bar',
       '#pres-controls',
+      '#kb-hl-popover',
       '.board-columns',
       'markmap-view',
       '.mdmap-embed-card',
