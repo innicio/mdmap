@@ -1044,6 +1044,95 @@
       font-size: 12px;
     }
 
+    /* --- Etiquetas plegables en barra lateral izquierda --- */
+    .sb-tags-section {
+      margin-top: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 5px;
+    }
+    .sb-tags-section.is-empty { display: none; }
+    .sb-tags-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 6px;
+      margin-bottom: 5px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .sb-tags-toggle:hover {
+      background: var(--bg-primary);
+      border-color: var(--border);
+      color: var(--text-normal);
+    }
+    .sb-tags-section.collapsed .sb-tags-toggle { margin-bottom: 0; }
+    .sb-tags-section.collapsed #sb-tags { display: none !important; }
+    .sb-tags-active-badge {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    /* --- Formato inline (subrayado, pills, código) en Agenda/Calendario --- */
+    .agenda-item-text code {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 0.9em;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+    }
+    .agenda-pill {
+      display: inline-block;
+      padding: 0 8px;
+      margin: 0 2px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 0.85em;
+      line-height: 1.45;
+      color: var(--text-normal);
+      vertical-align: middle;
+    }
+    .agenda-pill.checked {
+      background: #2ea44f;
+      border-color: #2ea44f;
+      color: #ffffff;
+    }
+
+    /* --- Ocultar bloques de código en Vista Doc/Knit (conservando salidas y gráficas) --- */
+    #knit-viewer.hide-code-chunks .rmd-chunk-toolbar,
+    #knit-viewer.hide-code-chunks .rmd-code-wrap,
+    #knit-viewer.hide-code-chunks .rmd-code-details,
+    #knit-viewer.hide-code-chunks pre:not(.rmd-fixed-output):not(.rmd-out-stdout):not(.rmd-out-stderr) {
+      display: none !important;
+    }
+    #knit-viewer.hide-code-chunks .rmd-chunk-card {
+      border: none;
+      background: transparent;
+      margin: 6px 0;
+    }
+    #knit-viewer.hide-code-chunks .rmd-chunk-card:has(> .rmd-output-panel.hidden) {
+      display: none !important;
+    }
+    #knit-viewer.hide-code-chunks .rmd-output-panel {
+      border-top: none;
+      padding: 0;
+      background: transparent;
+    }
+
     /* --- Salto directo al editor desde Knit, Mapa y Tablero --- */
     .CodeMirror-linebackground.cm-jump-flash {
       background: rgba(124, 108, 246, 0.32) !important;
@@ -2347,12 +2436,19 @@
     <aside id="left-sidebar" class="drawer">
       <div class="sb-section">
         <input type="text" id="sb-search" placeholder="🔍 Buscar nota o #tag..."/>
-        <div id="sb-tags"></div>
+        <div id="sb-tags-section" class="sb-tags-section">
+          <button type="button" id="sb-tags-toggle" class="sb-tags-toggle" aria-expanded="true">
+            <span id="sb-tags-summary">🏷 Etiquetas</span>
+            <span id="sb-tags-caret">▾</span>
+          </button>
+          <div id="sb-tags"></div>
+        </div>
       </div>
       <div id="sb-tree"></div>
       <div class="sb-footer">
         <button id="btn-new-file" class="primary">+ Nueva</button>
         <button id="btn-rename-file" title="Renombrar o mover nota actual">✏️ Renombrar</button>
+        <button id="btn-dup-file" title="Duplicar nota actual">📄 Duplicar</button>
         <button id="btn-del-file" class="danger" title="Eliminar nota actual">🗑</button>
       </div>
     </aside>
@@ -2552,6 +2648,14 @@
           <button id="btn-present-live" class="primary" title="Iniciar presentación paso a paso">▶ Presentar</button>
           <button id="export-pres-html" title="Descargar presentación HTML con Modo Foco">↓ Pres. HTML</button>
         </div>
+        <label class="att-pref-row" title="Oculta los bloques de código en Vista Doc/Knit y al exportar HTML o PDF (mantiene las salidas fijadas y gráficas)">
+          <input type="checkbox" id="chk-hide-code-chunks" />
+          <span>Ocultar bloques de código (Knit y salidas)</span>
+        </label>
+        <label class="att-pref-row" title="Incluir o no el cuadro de Índice (TOC) al generar el PDF">
+          <input type="checkbox" id="chk-pdf-include-toc" checked />
+          <span>Incluir índice (TOC) en PDF</span>
+        </label>
         <div class="btn-row">
           <button id="export-knit" class="primary" title="Descargar Documento HTML con TOC flotante">↓ Knit HTML</button>
           <button id="export-pdf" class="primary" title="Generar PDF estilo LaTeX">↓ PDF</button>
@@ -4146,7 +4250,7 @@
       });
 
       knitBodyInteractiveEl.addEventListener('dblclick', (e) => {
-        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card')) return;
+        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card, .rmd-chunk-card, .rmd-fixed-output, .rmd-chunk-card, .rmd-fixed-output')) return;
         const block = e.target.closest('h1, h2, h3, h4, h5, h6, li, p, blockquote, tr');
         const lineNo = findKnitSourceLine(block, e.clientY);
         if (lineNo === null) return;
@@ -4911,6 +5015,99 @@ tags: [estudio, cornell]
 `
       },
       {
+        id: 'maletas',
+        icon: '🧳',
+        name: 'Maletas de viaje (Programable)',
+        desc: 'Calcula ropa y equipaje según días, época del año y destino.',
+        defaultSlug: 'maletas-viaje',
+        build: (title, dateStr) => `---
+tags: [viaje, maletas]
+---
+# ${title}
+
+- **Fecha de salida:** @${dateStr}
+- **Estado:** {{Planificado}} · {{Maleta hecha}}
+
+Edita los parámetros del bloque, abre **Vista Doc / Knit**, pulsa **▶ Ejecutar** y luego **📌 Fijar** para guardar tu lista final (puedes ocultar el código con el switch de salidas).
+
+${BT3}{js}
+// === PARÁMETROS DEL VIAJE (modifica estos valores) ===
+const dias = 5;
+const epoca = 'invierno';      // 'verano' | 'invierno' | 'entretiempo'
+const destino = 'montaña';     // 'playa' | 'montaña' | 'ciudad' | 'mixto'
+const personas = 1;            // multiplicar ropa básica
+const correr = true;           // añadir equipación de running
+const conNinos = false;        // añadir botiquín/extras familiares
+
+// === CÁLCULO DE CANTIDADES ===
+const ropaInterior = (dias + 1) * personas;
+const calcetines   = (dias + 1) * personas;
+const camisetas    = (dias + 1) * personas;
+const pantalones   = Math.max(1, Math.ceil(dias / 3)) * personas;
+const pijamas      = Math.max(1, Math.ceil(dias / 4)) * personas;
+const sudaderas    = (epoca === 'verano' ? 1 : Math.max(2, Math.ceil(dias / 2))) * personas;
+
+const secciones = [
+  ['Ropa básica', [
+    \`\${ropaInterior} calzoncillos / ropa interior\`,
+    \`\${calcetines} pares de calcetines\`,
+    \`\${camisetas} camisetas\`,
+    \`\${pantalones} pantalones / faldas\`,
+    \`\${pijamas} pijama(s)\`,
+    \`\${sudaderas} sudadera(s) o jersey(s)\`,
+    'Bolsa para ropa sucia'
+  ]],
+  ['Según época (' + epoca + ')', epoca === 'invierno'
+    ? ['Abrigo grueso / plumas', 'Bufanda, gorro y guantes', 'Camiseta térmica', 'Calzado impermeable']
+    : epoca === 'verano'
+      ? ['Gorra o sombrero', 'Gafas de sol', 'Calzado fresco / sandalias', 'Prenda ligera para la noche']
+      : ['Chaqueta fina o cortavientos', 'Paraguas plegable', 'Capas intermedias']
+  ],
+  ['Según destino (' + destino + ')', [
+    ...(destino === 'playa' || destino === 'mixto'
+      ? ['2 bañadores', 'Toalla de playa', 'Chanclas', 'Crema solar SPF 50 y aftersun']
+      : []),
+    ...(destino === 'montaña' || destino === 'mixto'
+      ? ['Botas o zapatillas de trekking', 'Mochila de día', 'Cantimplora / botella térmica', 'Chubasquero', 'Linterna frontal']
+      : []),
+    ...(destino === 'ciudad' || destino === 'mixto'
+      ? ['Zapatillas cómodas para caminar', 'Mochila ligera o bandolera', 'Paraguas compacto']
+      : [])
+  ]],
+  ...(correr ? [['Running / deporte', [
+    \`\${Math.max(1, Math.floor(dias / 2))} camiseta(s) y pantalón técnico\`,
+    'Zapatillas de correr',
+    'Reloj GPS y cable cargador'
+  ]]] : []),
+  ['Neceser y botiquín', [
+    'Cepillo y pasta de dientes', 'Desodorante', 'Gel / champú de viaje',
+    'Tiritas y analgésico básico', 'Medicación habitual'
+  ]],
+  ['Documentación y electrónica', [
+    'DNI / pasaporte y tarjeta sanitaria', 'Tarjetas y algo de efectivo',
+    'Móvil, cargador y batería externa', 'Auriculares', 'Llaves de casa'
+  ]],
+  ...(conNinos ? [['Extras con niños', [
+    'Muda extra de emergencia a mano', 'Botella de agua y snacks para el trayecto',
+    'Entretenimiento (cuaderno, libros o juegos)'
+  ]]] : [])
+];
+
+const totalItems = secciones.reduce((acc, [, items]) => acc + items.length, 0);
+showHtml(\`<div style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-secondary);font-size:13px;"><strong>🧳 Resumen:</strong> \${dias} días · \${epoca} · \${destino} · \${personas} pers. · <strong>\${totalItems} elementos</strong></div>\`);
+
+const salida = [];
+for (const [titulo, items] of secciones) {
+  salida.push(\`## \${titulo}\`);
+  for (const it of items) salida.push(\`- [ ] \${it}\`);
+  salida.push('');
+}
+print(salida.join('\\n').trim());
+${BT3}
+`
+      },
+
+      {
         id: 'blank',
         icon: '📄',
         name: 'Nota en blanco',
@@ -5333,6 +5530,350 @@ ${BT3}
       }
     });
 
+    // --- Motor de ejecución estilo R Markdown (desacoplado vía executeCodeChunk) ---
+    const RMD_BT3 = '\x60\x60\x60';
+    const RMD_CHUNK_FENCE_RE = /^```\{(js|javascript|py|python)(?:[ \t]+([^\r\n}]*))?\}[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gm;
+    const RMD_OUTPUT_FENCE_RE = /^```output[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gm;
+
+    const rmdOutputCache = new Map(); // key: `${currentFile}::${idx}` -> { hash, result }
+    let lastCompiledRmdChunks = [];
+    let rmdWorker = null;
+    let rmdJobSeq = 0;
+    let rmdActiveJob = null;
+
+    function hashChunkCode(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(36);
+    }
+
+    function normalizeRmdLang(raw) {
+      const l = String(raw || '').toLowerCase();
+      return (l === 'py' || l === 'python') ? 'python' : 'js';
+    }
+
+    function parseRmdChunkOptions(optStr) {
+      const opts = { echo: true, collapse: false, eval: true };
+      const s = String(optStr || '');
+      if (/\becho\s*=\s*(false|0|no)\b/i.test(s)) opts.echo = false;
+      if (/\bcollapse\s*=\s*(true|1|yes)\b/i.test(s)) opts.collapse = true;
+      if (/\beval\s*=\s*(false|0|no)\b/i.test(s)) opts.eval = false;
+      return opts;
+    }
+
+    function ensureRmdWorker() {
+      if (rmdWorker) return rmdWorker;
+      rmdWorker = new Worker('/rmd-worker.js');
+      rmdWorker.onmessage = (e) => {
+        const msg = e.data || {};
+        if (!rmdActiveJob) return;
+        if (msg.type === 'status') {
+          rmdActiveJob.onStatus?.(msg.text);
+        } else if (msg.type === 'result' && msg.id === rmdActiveJob.id) {
+          const job = rmdActiveJob;
+          rmdActiveJob = null;
+          if (job.timer) clearTimeout(job.timer);
+          job.resolve(msg.result);
+        }
+      };
+      rmdWorker.onerror = (err) => {
+        const job = rmdActiveJob;
+        rmdActiveJob = null;
+        if (job) {
+          if (job.timer) clearTimeout(job.timer);
+          job.resolve({
+            ok: false,
+            stdout: '',
+            stderr: `Error en Web Worker: ${err.message || 'fallo inesperado'}`,
+            images: [],
+            html: '',
+            durationMs: 0
+          });
+        }
+        terminateRmdWorker();
+      };
+      return rmdWorker;
+    }
+
+    function terminateRmdWorker(reason = '') {
+      if (rmdWorker) {
+        try { rmdWorker.terminate(); } catch {}
+        rmdWorker = null;
+      }
+      if (rmdActiveJob) {
+        const job = rmdActiveJob;
+        rmdActiveJob = null;
+        if (job.timer) clearTimeout(job.timer);
+        job.resolve({
+          ok: false,
+          stdout: '',
+          stderr: reason || 'Ejecución detenida y entorno reiniciado.',
+          images: [],
+          html: '',
+          durationMs: 0
+        });
+      }
+    }
+
+    // Punto único desacoplado: si en el futuro mueves Python a /api/exec, solo cambias esta función
+    function executeCodeChunk(lang, code, { onStatus, timeoutMs } = {}) {
+      if (rmdActiveJob) {
+        return Promise.resolve({
+          ok: false,
+          stdout: '',
+          stderr: 'Ya hay un bloque ejecutándose. Detenlo o espera a que termine.',
+          images: [],
+          html: '',
+          durationMs: 0
+        });
+      }
+      const worker = ensureRmdWorker();
+      const id = ++rmdJobSeq;
+      const limit = timeoutMs || (lang === 'python' ? 60000 : 15000);
+
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          terminateRmdWorker(`Tiempo máximo agotado (${Math.round(limit / 1000)} s). Entorno reiniciado.`);
+        }, limit);
+        rmdActiveJob = { id, resolve, onStatus, timer };
+        worker.postMessage({ id, lang, code });
+      });
+    }
+
+    function renderRmdOutputIntoPanel(panelEl, result, stale = false) {
+      if (!panelEl) return;
+      if (!result) {
+        panelEl.classList.add('hidden');
+        panelEl.innerHTML = '';
+        return;
+      }
+      panelEl.classList.remove('hidden');
+      panelEl.innerHTML = '';
+
+      if (stale) {
+        const note = document.createElement('div');
+        note.className = 'rmd-out-status';
+        note.textContent = '⚠ El código cambió desde esta ejecución';
+        panelEl.appendChild(note);
+      }
+
+      if (result.stdout) {
+        const pre = document.createElement('pre');
+        pre.className = 'rmd-out-stdout';
+        pre.textContent = result.stdout;
+        panelEl.appendChild(pre);
+      }
+
+      if (result.stderr) {
+        const errPre = document.createElement('pre');
+        errPre.className = 'rmd-out-stderr';
+        errPre.textContent = result.stderr;
+        panelEl.appendChild(errPre);
+      }
+
+      if (Array.isArray(result.images) && result.images.length) {
+        const plots = document.createElement('div');
+        plots.className = 'rmd-out-plots';
+        result.images.forEach((src) => {
+          if (!/^data:image\/(png|jpeg|webp);base64,/i.test(String(src))) return;
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = 'Gráfica generada';
+          plots.appendChild(img);
+        });
+        if (plots.children.length) panelEl.appendChild(plots);
+      }
+
+      if (result.html) {
+        const box = document.createElement('div');
+        box.className = 'rmd-out-html';
+        box.innerHTML = DOMPurify.sanitize(result.html, {
+          ADD_TAGS: ['svg', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'text', 'g'],
+          ADD_ATTR: ['viewBox', 'xmlns', 'd', 'cx', 'cy', 'r', 'x', 'y', 'width', 'height', 'fill', 'stroke', 'stroke-width', 'transform', 'points', 'x1', 'y1', 'x2', 'y2']
+        });
+        panelEl.appendChild(box);
+      }
+
+      if (!result.stdout && !result.stderr && !(result.images && result.images.length) && !result.html) {
+        const empty = document.createElement('div');
+        empty.className = 'rmd-out-footer';
+        empty.style.textAlign = 'left';
+        empty.textContent = '(Ejecutado sin salida)';
+        panelEl.appendChild(empty);
+      }
+
+      const foot = document.createElement('div');
+      foot.className = 'rmd-out-footer';
+      foot.textContent = `${result.ok ? '✓' : '✕'} ${result.durationMs ?? 0} ms`;
+      panelEl.appendChild(foot);
+    }
+
+    function hydrateKnitCodeChunks(knitBodyEl) {
+      if (!knitBodyEl) return;
+      knitBodyEl.querySelectorAll('.rmd-chunk-card[data-rmd-idx]').forEach((card) => {
+        const idx = Number(card.dataset.rmdIdx);
+        const chunk = lastCompiledRmdChunks[idx];
+        const panel = card.querySelector('.rmd-output-panel');
+        if (!chunk || !panel) return;
+        const cached = rmdOutputCache.get(`${currentFile}::${idx}`);
+        if (cached) {
+          renderRmdOutputIntoPanel(panel, cached.result, cached.hash !== chunk.hash);
+        }
+      });
+    }
+
+    async function runSingleRmdChunk(idx, cardEl = null) {
+      const chunk = lastCompiledRmdChunks[idx];
+      if (!chunk || !chunk.options.eval) return null;
+
+      const card = cardEl || document.querySelector(`.rmd-chunk-card[data-rmd-idx="${idx}"]`);
+      const panel = card?.querySelector('.rmd-output-panel');
+      const runBtn = card?.querySelector('[data-rmd-action="run"]');
+      const stopBtn = card?.querySelector('[data-rmd-action="stop"]');
+
+      if (runBtn) runBtn.disabled = true;
+      if (stopBtn) stopBtn.style.display = 'inline-block';
+      if (panel) {
+        panel.classList.remove('hidden');
+        panel.innerHTML = `<div class="rmd-out-status">Ejecutando ${chunk.lang}...</div>`;
+      }
+
+      const result = await executeCodeChunk(chunk.lang, chunk.code, {
+        onStatus: (text) => {
+          const st = panel?.querySelector('.rmd-out-status');
+          if (st) st.textContent = text;
+        }
+      });
+
+      rmdOutputCache.set(`${currentFile}::${idx}`, { hash: chunk.hash, result });
+      renderRmdOutputIntoPanel(panel, result, false);
+      if (runBtn) runBtn.disabled = false;
+      if (stopBtn) stopBtn.style.display = 'none';
+      return result;
+    }
+
+    async function runRmdChunksUpTo(targetIdx) {
+      const target = lastCompiledRmdChunks[targetIdx];
+      if (!target) return;
+      terminateRmdWorker();
+      for (let i = 0; i <= targetIdx; i++) {
+        const ch = lastCompiledRmdChunks[i];
+        if (!ch || ch.lang !== target.lang || !ch.options.eval) continue;
+        const res = await runSingleRmdChunk(i);
+        if (res && !res.ok) break;
+      }
+    }
+
+    async function pinRmdChunkOutput(idx) {
+      if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) return;
+      const cached = rmdOutputCache.get(`${currentFile}::${idx}`);
+      if (!cached || !cached.result) {
+        alert('Ejecuta primero el bloque para poder fijar su salida en el archivo.');
+        return;
+      }
+
+      const res = cached.result;
+      const parts = [];
+      const combinedText = [res.stdout, res.stderr].filter(Boolean).join('\n').trimEnd();
+      if (combinedText) {
+        parts.push(`${RMD_BT3}output\n${combinedText}\n${RMD_BT3}`);
+      }
+
+      // Si hay gráficas matplotlib, subirlas a /api/images para no ensuciar el .md con base64 gigante
+      if (Array.isArray(res.images) && res.images.length) {
+        for (let i = 0; i < res.images.length; i++) {
+          const dataUri = res.images[i];
+          if (!/^data:image\/png;base64,/i.test(String(dataUri))) continue;
+          const fname = `rmd_plot_${Date.now()}_${i + 1}.png`;
+          try {
+            const up = await fetch(`/api/images?name=${encodeURIComponent(fname)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain' },
+              body: dataUri
+            });
+            if (up.ok) {
+              const rawTxt = (await up.text()).trim();
+              const imgUrl = rawTxt.startsWith('/') ? rawTxt : `/images/${fname}`;
+              parts.push(`![Gráfica ${i + 1}](${imgUrl})`);
+            }
+          } catch {}
+        }
+      }
+
+      if (!parts.length) {
+        alert('Este bloque no generó texto ni gráficas para fijar.');
+        return;
+      }
+
+      const rawMd = cm.getValue();
+      RMD_CHUNK_FENCE_RE.lastIndex = 0;
+      let match;
+      let count = 0;
+      let insertPos = -1;
+      while ((match = RMD_CHUNK_FENCE_RE.exec(rawMd)) !== null) {
+        if (count === idx) {
+          insertPos = match.index + match[0].length;
+          break;
+        }
+        count++;
+      }
+      if (insertPos === -1) return;
+
+      // Reemplazar salida fijada previa contigua si ya existe debajo del bloque
+      const after = rawMd.slice(insertPos);
+      const existingPinRe = /^[ \t]*\r?\n(?:```output[ \t]*\r?\n[\s\S]*?^```[ \t]*\r?\n?)?(?:!\[Gráfica \d+\]\(\/images\/rmd_plot_[^)]+\)[ \t]*\r?\n?)*/m;
+      const pinMatch = after.match(existingPinRe);
+      const replaceLen = (pinMatch && pinMatch[0].trim()) ? pinMatch[0].length : 0;
+
+      const pinnedBlock = `\n${parts.join('\n')}\n`;
+      const updatedMd = rawMd.slice(0, insertPos) + pinnedBlock + rawMd.slice(insertPos + replaceLen);
+      replaceDocPreservingUndo(updatedMd);
+    }
+
+    function collapseRmdForMindmap(md) {
+      return String(md || '')
+        .replace(RMD_CHUNK_FENCE_RE, (_, lang) => `- 🧪 **Código ${normalizeRmdLang(lang)}** *(ejecutable en Doc / Knit)*`)
+        .replace(RMD_OUTPUT_FENCE_RE, '- 📋 *(salida fijada en Doc / Knit)*');
+    }
+
+    // Acciones delegadas de los bloques R Markdown
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest?.('.rmd-btn[data-rmd-action]');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const card = btn.closest('.rmd-chunk-card');
+      const idx = card ? Number(card.dataset.rmdIdx) : -1;
+      const action = btn.dataset.rmdAction;
+
+      if (action === 'run') {
+        runSingleRmdChunk(idx, card);
+      } else if (action === 'run-to') {
+        runRmdChunksUpTo(idx);
+      } else if (action === 'stop') {
+        terminateRmdWorker('Ejecución detenida por el usuario.');
+      } else if (action === 'reset') {
+        terminateRmdWorker();
+        rmdOutputCache.clear();
+        if (isKnitView) updateKnitPreview();
+      } else if (action === 'clear') {
+        rmdOutputCache.delete(`${currentFile}::${idx}`);
+        renderRmdOutputIntoPanel(card?.querySelector('.rmd-output-panel'), null);
+      } else if (action === 'pin') {
+        pinRmdChunkOutput(idx);
+      } else if (action === 'toggle-code') {
+        const wrap = card?.querySelector('.rmd-code-wrap');
+        if (!wrap) return;
+        const hidden = wrap.classList.toggle('is-hidden');
+        btn.textContent = hidden ? '👁 Código' : '🙈 Código';
+      }
+    });
+
+
     // --- Compilador de Documento Maquetado (Estilo RStudio Knit + KaTeX + DOMPurify + TOC) ---
     // Cambia la cabecera y la primera línea de compileKnitHtml por:
     const HTML_EMBED_FENCE_RE = /^```html-embed(?:[ \t]+([^\r\n]*))?\r?\n([\s\S]*?)^```[ \t]*$/gm;
@@ -5351,7 +5892,25 @@ ${BT3}
     }
 
     function compileKnitHtml(rawMd, mode = 'icon') {
-      let cleanMd = transformInteractiveMarkdown(cleanAgendaDates(rawMd, mode), 'knit')
+      const rmdChunks = [];
+      const rmdOutputs = [];
+      let preMd = String(rawMd || '')
+        .replace(RMD_CHUNK_FENCE_RE, (_, rawLang, optsStr = '', code = '') => {
+          const idx = rmdChunks.length;
+          const lang = normalizeRmdLang(rawLang);
+          const options = parseRmdChunkOptions(optsStr);
+          const cleanCode = code.replace(/\r\n/g, '\n').replace(/\n$/, '');
+          rmdChunks.push({ idx, lang, options, code: cleanCode, hash: hashChunkCode(cleanCode) });
+          return `\n\n@@RMD_CHUNK_${idx}@@\n\n`;
+        })
+        .replace(RMD_OUTPUT_FENCE_RE, (_, outText = '') => {
+          const idx = rmdOutputs.length;
+          rmdOutputs.push(outText.replace(/\r\n/g, '\n').replace(/\n$/, ''));
+          return `\n\n@@RMD_OUT_${idx}@@\n\n`;
+        });
+      lastCompiledRmdChunks = rmdChunks;
+
+      let cleanMd = transformInteractiveMarkdown(cleanAgendaDates(preMd, mode), 'knit')
         .replace(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/, '');
 
       // 1. Extraer bloques ```html-embed ANTES de KaTeX para no alterar ${...} ni $ en JS
@@ -5413,6 +5972,45 @@ ${BT3}
           </div>`;
       });
 
+      bodyHtml = bodyHtml.replace(/<p>\s*@@RMD_CHUNK_(\d+)@@\s*<\/p>|@@RMD_CHUNK_(\d+)@@/g, (_, i1, i2) => {
+        const ch = rmdChunks[Number(i1 ?? i2)];
+        if (!ch) return '';
+        const escCode = escapeHtml(ch.code);
+        const codeBlockHtml = ch.options.collapse
+          ? `<details class="rmd-code-details"><summary>Ver código (${ch.lang})</summary><div class="rmd-code-wrap"><pre><code>${escCode}</code></pre></div></details>`
+          : `<div class="rmd-code-wrap${ch.options.echo ? '' : ' is-hidden'}"><pre><code>${escCode}</code></pre></div>`;
+
+        const controlsHtml = ch.options.eval
+          ? `<button type="button" class="rmd-btn primary" data-rmd-action="run" title="Ejecutar este bloque">▶ Ejecutar</button>` +
+            `<button type="button" class="rmd-btn" data-rmd-action="run-to" title="Reiniciar entorno y ejecutar en orden hasta aquí">⏩ Hasta aquí</button>` +
+            `<button type="button" class="rmd-btn danger" data-rmd-action="stop" style="display:none" title="Detener ejecución">⏹ Detener</button>` +
+            `<button type="button" class="rmd-btn" data-rmd-action="pin" title="Fijar salida y gráficas en el archivo Markdown">📌 Fijar</button>` +
+            `<button type="button" class="rmd-btn" data-rmd-action="clear" title="Limpiar salida en pantalla">🗑</button>` +
+            `<button type="button" class="rmd-btn" data-rmd-action="reset" title="Reiniciar variables del entorno">🔄</button>`
+          : `<span class="rmd-stale-badge">eval=false</span>`;
+
+        const echoToggleHtml = !ch.options.echo
+          ? `<button type="button" class="rmd-btn" data-rmd-action="toggle-code" title="Mostrar u ocultar código">👁 Código</button>`
+          : '';
+
+        return `
+          <div class="rmd-chunk-card" data-rmd-idx="${ch.idx}">
+            <div class="rmd-chunk-toolbar">
+              <span class="rmd-chunk-meta"><span class="rmd-lang-badge">${ch.lang}</span> Bloque #${ch.idx + 1}</span>
+              <div class="rmd-chunk-actions">${echoToggleHtml}${controlsHtml}</div>
+            </div>
+            ${codeBlockHtml}
+            <div class="rmd-output-panel hidden"></div>
+          </div>`;
+      });
+
+      bodyHtml = bodyHtml.replace(/<p>\s*@@RMD_OUT_(\d+)@@\s*<\/p>|@@RMD_OUT_(\d+)@@/g, (_, i1, i2) => {
+        const txt = rmdOutputs[Number(i1 ?? i2)];
+        if (txt === undefined) return '';
+        return `<pre class="rmd-fixed-output">${escapeHtml(txt)}</pre>`;
+      });
+
+
       const tempDiv = document.createElement('div');
       tempDiv.innerHTML = bodyHtml;
       hydrateHighlightHexVars(tempDiv);
@@ -5433,6 +6031,7 @@ ${BT3}
       const knitViewerEl = document.getElementById('knit-viewer');
       if (knitViewerEl) {
         knitViewerEl.classList.toggle('is-page-mode', isPageModeFrontmatter(raw));
+        knitViewerEl.classList.toggle('hide-code-chunks', isHideCodeChunksOn());
       }
       const { bodyHtml, tocHtml } = compileKnitHtml(raw);
       const knitBodyEl = document.getElementById('knit-body');
@@ -5440,6 +6039,7 @@ ${BT3}
       knitBodyEl.innerHTML = bodyHtml;
       document.getElementById('knit-toc-list').innerHTML = tocHtml || '<small style="color:var(--text-muted)">Sin encabezados</small>';
       enhanceKnitAttachments(knitBodyEl);
+      hydrateKnitCodeChunks(knitBodyEl);
     }
 
     // Acciones delegadas de los botones del marco html-embed
@@ -5485,8 +6085,10 @@ ${BT3}
           if (forceFit || state.autoFit) pendingFit = true;
           if (configChanged) applyMapConfig();
           ensureMindmapInteractiveObserver();
-          mmView.markdown = collapseHtmlEmbedsForMindmap(
-            transformInteractiveMarkdown(cleanAgendaDates(md, 'icon'), 'mindmap')
+          mmView.markdown = collapseRmdForMindmap(
+            collapseHtmlEmbedsForMindmap(
+              transformInteractiveMarkdown(cleanAgendaDates(md, 'icon'), 'mindmap')
+            )
           );
           requestAnimationFrame(() => hydrateMindmapInteractive());
           setTimeout(() => hydrateMindmapInteractive(), 180);
@@ -6936,8 +7538,11 @@ ${BT3}
       const sourceFiles = typeof allFiles !== 'undefined' ? allFiles : [];
       const query = (document.getElementById('sb-search')?.value || '').trim().toLowerCase();
 
-      // 1. Pintar chips de etiquetas en #sb-tags
+      // 1. Pintar chips de etiquetas en #sb-tags (con plegado persistente)
       const tagsEl = document.getElementById('sb-tags');
+      const tagsSection = document.getElementById('sb-tags-section');
+      const tagsSummary = document.getElementById('sb-tags-summary');
+      const tagsCaret = document.getElementById('sb-tags-caret');
       if (tagsEl) {
         const tagCounts = new Map();
         for (const f of sourceFiles) {
@@ -6945,8 +7550,24 @@ ${BT3}
             tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
           }
         }
+        const sortedTags = [...tagCounts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'));
+        if (tagsSection) {
+          tagsSection.classList.toggle('is-empty', sortedTags.length === 0);
+          const collapsed = localStorage.getItem('mdmap_sb_tags_collapsed') === '1';
+          tagsSection.classList.toggle('collapsed', collapsed);
+          const toggleBtn = document.getElementById('sb-tags-toggle');
+          if (toggleBtn) toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+          if (tagsCaret) tagsCaret.textContent = collapsed ? '▸' : '▾';
+          if (tagsSummary) {
+            const activeBadge = activeTag
+              ? ` <span class="sb-tags-active-badge">#${escapeHtml(activeTag.replace(/^#/, ''))}</span>`
+              : '';
+            tagsSummary.innerHTML = `🏷 Etiquetas (${sortedTags.length})${activeBadge}`;
+          }
+        }
+
         tagsEl.innerHTML = '';
-        for (const [tag, count] of [...tagCounts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'))) {
+        for (const [tag, count] of sortedTags) {
           const btn = document.createElement('button');
           const isActive = activeTag === tag;
           btn.type = 'button';
@@ -7118,6 +7739,37 @@ ${BT3}
         alert('Error al renombrar el archivo.');
       }
     };
+
+    document.getElementById('sb-tags-toggle')?.addEventListener('click', () => {
+      const next = localStorage.getItem('mdmap_sb_tags_collapsed') === '1' ? '0' : '1';
+      localStorage.setItem('mdmap_sb_tags_collapsed', next);
+      renderSidebar();
+    });
+
+    async function duplicateCurrentFile() {
+      if (!currentFile || currentFile === INDEX_MAP_FILE) {
+        return alert('Este archivo no se puede duplicar.');
+      }
+      try {
+        const res = await fetch(`/api/import?path=${encodeURIComponent(currentFile)}&conflict=rename`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: new Blob([cm.getValue()], { type: 'text/markdown;charset=utf-8' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          return alert(data.error || 'No se pudo duplicar la nota.');
+        }
+        if (typeof refreshSidebarMetadata === 'function') await refreshSidebarMetadata();
+        expandAncestors(data.path);
+        await loadDocument(data.path, true);
+        renderSidebar();
+        closeMobileDrawers();
+      } catch {
+        alert('Error de red al duplicar la nota.');
+      }
+    }
+    document.getElementById('btn-dup-file')?.addEventListener('click', duplicateCurrentFile);
 
     document.getElementById('btn-del-file').onclick = async () => {
       if (currentFile === INDEX_MAP_FILE) {
@@ -7519,6 +8171,8 @@ ${BT3}
       { group: 'Archivo', name: '➕ Crear nueva nota', action: () => document.getElementById('btn-new-file').click() },
       { group: 'Archivo', name: '✏️ Renombrar nota actual', action: () => document.getElementById('btn-rename-file').click() },
       { group: 'Archivo', name: '📥 Importar archivos o carpetas Markdown (.md)', action: () => openImportModal() },
+      { group: 'Archivo', name: '📄 Duplicar nota actual', action: () => duplicateCurrentFile() },
+      { group: 'Vista', name: '👁️ Alternar visibilidad de bloques de código (Knit y salidas)', action: () => toggleHideCodeChunks() },
       { group: 'Archivo', name: '📑 Nueva nota desde plantilla (Cornell, Kanban...)', action: () => openTemplatesModal() },
       { group: 'Archivo', name: '🌓 Cambiar Tema Oscuro / Claro', action: () => toggleTheme() },
 
@@ -8441,11 +9095,54 @@ ${safeMd}
       URL.revokeObjectURL(url);
     };
 
+    // --- Preferencias de visibilidad de código (Knit y salidas) y TOC en PDF ---
+    const HIDE_CODE_PREF_KEY = 'mdmap_hide_code_chunks';
+    const PDF_TOC_PREF_KEY = 'mdmap_pdf_include_toc';
+    const chkHideCodeChunks = document.getElementById('chk-hide-code-chunks');
+    const chkPdfIncludeToc = document.getElementById('chk-pdf-include-toc');
+
+    function isHideCodeChunksOn() {
+      return localStorage.getItem(HIDE_CODE_PREF_KEY) === '1';
+    }
+    function isPdfTocEnabled() {
+      return localStorage.getItem(PDF_TOC_PREF_KEY) !== '0';
+    }
+    function syncKnitCodeVisibility() {
+      const knitViewerEl = document.getElementById('knit-viewer');
+      if (knitViewerEl) {
+        knitViewerEl.classList.toggle('hide-code-chunks', isHideCodeChunksOn());
+      }
+      if (chkHideCodeChunks) chkHideCodeChunks.checked = isHideCodeChunksOn();
+    }
+    function toggleHideCodeChunks() {
+      localStorage.setItem(HIDE_CODE_PREF_KEY, isHideCodeChunksOn() ? '0' : '1');
+      syncKnitCodeVisibility();
+    }
+
+    if (chkHideCodeChunks) {
+      chkHideCodeChunks.checked = isHideCodeChunksOn();
+      chkHideCodeChunks.onchange = () => {
+        localStorage.setItem(HIDE_CODE_PREF_KEY, chkHideCodeChunks.checked ? '1' : '0');
+        syncKnitCodeVisibility();
+      };
+    }
+    if (chkPdfIncludeToc) {
+      chkPdfIncludeToc.checked = isPdfTocEnabled();
+      chkPdfIncludeToc.onchange = () => {
+        localStorage.setItem(PDF_TOC_PREF_KEY, chkPdfIncludeToc.checked ? '1' : '0');
+      };
+    }
+    syncKnitCodeVisibility();
+
     document.getElementById('export-knit').onclick = async () => {
-      const hlRootVars = getHighlightExportRootVars(cm.getValue());
-      const embeddedMd = await embedImagesInMarkdown(cm.getValue());
+      const rawMd = cm.getValue();
+      const hlRootVars = getHighlightExportRootVars(rawMd);
+      const hideCodeDefault = isHideCodeChunksOn();
+      const embeddedMd = await embedImagesInMarkdown(rawMd);
       const { bodyHtml, tocHtml } = compileKnitHtml(embeddedMd);
-      const title = escapeHtml(currentFile.replace('.md', '').split('/').pop());
+      const baseName = currentFile.replace(/\.md$/i, '').split('/').pop();
+      const title = escapeHtml(baseName);
+      const hasToc = Boolean(tocHtml && tocHtml.trim());
 
       const knitDoc = `<!DOCTYPE html>
 <html lang="es">
@@ -8456,14 +9153,39 @@ ${safeMd}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css"/>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #2c3e50; background: #fff; display: flex; }
-    nav#toc { width: 260px; position: fixed; top: 0; bottom: 0; left: 0; overflow-y: auto; background: #f8fafc; border-right: 1px solid #e2e8f0; padding: 24px 16px; }
-    nav#toc h4 { margin: 0 0 12px 0; font-size: 12px; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; }
+    :root { ${hlRootVars} }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #2c3e50; background: #fff; }
+    nav#toc {
+      width: 260px; position: fixed; top: 0; bottom: 0; left: 0; z-index: 40;
+      overflow-y: auto; background: #f8fafc; border-right: 1px solid #e2e8f0;
+      padding: 22px 16px; transition: transform 0.22s ease;
+    }
+    nav#toc h4 { margin: 0 0 12px 0; font-size: 12px; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; display: flex; align-items: center; justify-content: space-between; }
     nav#toc a { display: block; color: #475569; text-decoration: none; padding: 6px 10px; border-radius: 5px; font-size: 13.5px; margin-bottom: 2px; }
     nav#toc a:hover { background: #e2e8f0; color: #0f172a; }
     nav#toc a.toc-h2 { padding-left: 22px; font-size: 13px; }
     nav#toc a.toc-h3 { padding-left: 34px; font-size: 12px; color: #64748b; }
-    main { margin-left: 260px; flex: 1; padding: 40px 56px; max-width: 960px; line-height: 1.75; font-size: 16px; }
+    body.toc-collapsed nav#toc { transform: translateX(-100%); }
+    main { margin-left: ${hasToc ? '260px' : '0'}; padding: 40px 56px 76px; max-width: 960px; line-height: 1.75; font-size: 16px; transition: margin-left 0.22s ease; }
+    body.toc-collapsed main { margin-left: auto; margin-right: auto; }
+    #toc-backdrop { display: none; position: fixed; inset: 0; z-index: 35; background: rgba(15, 23, 42, 0.35); }
+    .knit-float-bar {
+      position: fixed; right: 18px; bottom: 18px; z-index: 50;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .knit-float-btn {
+      padding: 8px 13px; border-radius: 999px; border: 1px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.94); color: #1e293b; font-size: 13px; font-weight: 600;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14); cursor: pointer; backdrop-filter: blur(6px);
+    }
+    .knit-float-btn:hover { border-color: #7c6cf6; color: #7c6cf6; }
+    .knit-float-btn.active { background: #7c6cf6; border-color: #7c6cf6; color: #ffffff; }
+    @media (max-width: 860px) {
+      nav#toc { transform: translateX(-100%); box-shadow: 6px 0 24px rgba(15, 23, 42, 0.18); }
+      body.toc-mobile-open nav#toc { transform: translateX(0); }
+      body.toc-mobile-open #toc-backdrop { display: block; }
+      main { margin-left: 0; padding: 22px 18px 80px; }
+    }
     h1 { border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; color: #0f172a; }
     h2 { border-bottom: 1px solid #f1f5f9; padding-bottom: 6px; margin-top: 1.8em; color: #1e293b; }
     img { max-width: 100%; height: auto; border-radius: 6px; display: block; margin: 20px auto; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
@@ -8473,15 +9195,9 @@ ${safeMd}
     tr:nth-child(even) { background: #f8fafc; }
     pre { background: #f1f5f9; padding: 14px; border-radius: 6px; overflow-x: auto; border: 1px solid #e2e8f0; }
     code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-family: monospace; }
+    pre code { background: transparent; padding: 0; }
     blockquote { border-left: 4px solid #7c6cf6; margin: 16px 0; padding: 6px 18px; background: #f8fafc; color: #475569; }
-    @media (max-width: 768px) { nav#toc { display: none; } main { margin-left: 0; padding: 20px; } }
-    :root { ${hlRootVars} }
-    .mdmap-highlight {
-      background: var(--hl-bg-light, var(--hl-default-light, rgba(253, 224, 71, 0.58)));
-      color: inherit;
-      padding: 0 4px;
-      border-radius: 4px;
-    }
+    .mdmap-highlight { background: var(--hl-bg-light, var(--hl-default-light, rgba(253, 224, 71, 0.58))); color: inherit; padding: 0 4px; border-radius: 4px; }
     .mdmap-highlight[data-hl="amarillo"] { --hl-bg-light: rgba(253, 224, 71, 0.58); --hl-bg-print: #fef08a; }
     .mdmap-highlight[data-hl="verde"]    { --hl-bg-light: rgba(134, 239, 172, 0.55); --hl-bg-print: #bbf7d0; }
     .mdmap-highlight[data-hl="azul"]     { --hl-bg-light: rgba(147, 197, 253, 0.55); --hl-bg-print: #bfdbfe; }
@@ -8490,62 +9206,81 @@ ${safeMd}
     .mdmap-highlight[data-hl="morado"]   { --hl-bg-light: rgba(196, 181, 253, 0.58); --hl-bg-print: #ddd6fe; }
     .mdmap-highlight[data-hl="rojo"]     { --hl-bg-light: rgba(252, 165, 165, 0.56); --hl-bg-print: #fecaca; }
     .mdmap-highlight[data-hl="gris"]     { --hl-bg-light: rgba(203, 213, 225, 0.62); --hl-bg-print: #e2e8f0; }
-    .pill-check {
-      display: inline-flex;
-      align-items: center;
-      cursor: pointer;
-      user-select: none;
-      vertical-align: middle;
-      margin: 0 2px;
-    }
-    .pill-check input {
-      display: none;
-    }
-    .pill-check span {
-      display: inline-block;
-      padding: 2px 10px;
-      border-radius: 15px;
-      border: 1px solid #888;
-      font-size: 0.92em;
-      line-height: 1.35;
-      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-    }
-    .pill-check input:checked + span {
-      background-color: #2ea44f;
-      color: #ffffff;
-      border-color: #2ea44f;
-    }
-    .mdmap-task-cb {
-      width: 15px;
-      height: 15px;
-      margin: 0 7px 0 0;
-      vertical-align: -2px;
-      cursor: pointer;
-      accent-color: #7c6cf6;
-    }
-    li:has(> .mdmap-task-cb),
-    li:has(> p > .mdmap-task-cb) {
-      list-style: none;
-      margin-left: -1.25em;
-    }
-    @media print {
-      .mdmap-highlight {
-        background: var(--hl-bg-print, var(--hl-default-print, #fef08a));
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .pill-check span,
-      .pill-check input:checked + span {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-    }
+    .pill-check { display: inline-flex; align-items: center; cursor: pointer; user-select: none; vertical-align: middle; margin: 0 2px; }
+    .pill-check input { display: none; }
+    .pill-check span { display: inline-block; padding: 2px 10px; border-radius: 15px; border: 1px solid #888; font-size: 0.92em; line-height: 1.35; }
+    .pill-check input:checked + span { background-color: #2ea44f; color: #ffffff; border-color: #2ea44f; }
+    .mdmap-task-cb { width: 15px; height: 15px; margin: 0 7px 0 0; vertical-align: -2px; cursor: pointer; accent-color: #7c6cf6; }
+    li:has(> .mdmap-task-cb), li:has(> p > .mdmap-task-cb) { list-style: none; margin-left: -1.25em; }
 
+    /* Bloques ejecutables y salidas fijadas en HTML exportado */
+    .rmd-chunk-toolbar, .rmd-output-panel { display: none !important; }
+    .rmd-chunk-card { margin: 14px 0; border-radius: 8px; overflow: hidden; }
+    .rmd-chunk-card pre { margin: 0; }
+    .rmd-code-wrap.is-hidden { display: none; }
+    .rmd-chunk-card:has(> .rmd-code-wrap.is-hidden) { display: none; }
+    .rmd-code-details summary { cursor: pointer; font-size: 13px; color: #475569; padding: 6px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; }
+    .rmd-fixed-output {
+      margin: 10px 0 16px; padding: 11px 14px; border-radius: 8px;
+      border: 1px solid #cbd5e1; border-left: 4px solid #2ea44f;
+      background: #f8fafc; font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+    }
+    body.hide-code .rmd-chunk-card,
+    body.hide-code pre:not(.rmd-fixed-output) { display: none !important; }
+    body.force-show-code .rmd-chunk-card { display: block !important; }
+    body.force-show-code .rmd-code-wrap.is-hidden { display: block !important; }
+
+    @media print {
+      nav#toc, #toc-backdrop, .knit-float-bar { display: none !important; }
+      main { margin-left: 0 !important; padding: 0; max-width: none; }
+      .mdmap-highlight { background: var(--hl-bg-print, var(--hl-default-print, #fef08a)); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .pill-check span, .pill-check input:checked + span, .rmd-fixed-output { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
   </style>
 </head>
-<body>
-  <nav id="toc"><h4>Índice de Contenidos</h4>${tocHtml}</nav>
+<body class="${hideCodeDefault ? 'hide-code' : ''}">
+  ${hasToc ? `<nav id="toc"><h4>Índice</h4>${tocHtml}</nav><div id="toc-backdrop"></div>` : ''}
   <main>${bodyHtml}</main>
+  <div class="knit-float-bar">
+    ${hasToc ? '<button type="button" id="btn-float-toc" class="knit-float-btn" title="Mostrar u ocultar índice">☰ Índice</button>' : ''}
+    <button type="button" id="btn-float-code" class="knit-float-btn" style="display:none" title="Mostrar u ocultar bloques de código">{ } Código</button>
+  </div>
+  <script>
+    (function () {
+      const tocBtn = document.getElementById('btn-float-toc');
+      const backdrop = document.getElementById('toc-backdrop');
+      const tocEl = document.getElementById('toc');
+      if (tocBtn && tocEl) {
+        const isMobile = () => window.innerWidth <= 860;
+        tocBtn.onclick = () => {
+          if (isMobile()) document.body.classList.toggle('toc-mobile-open');
+          else document.body.classList.toggle('toc-collapsed');
+        };
+        if (backdrop) backdrop.onclick = () => document.body.classList.remove('toc-mobile-open');
+        tocEl.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+          document.body.classList.remove('toc-mobile-open');
+        }));
+      }
+      const codeBtn = document.getElementById('btn-float-code');
+      const hasCode = document.querySelector('.rmd-chunk-card, pre:not(.rmd-fixed-output)');
+      if (codeBtn && hasCode) {
+        codeBtn.style.display = 'inline-flex';
+        const syncCodeBtn = () => {
+          const hidden = document.body.classList.contains('hide-code');
+          codeBtn.textContent = hidden ? '{ } Mostrar código' : '{ } Ocultar código';
+          codeBtn.classList.toggle('active', !hidden);
+        };
+        codeBtn.onclick = () => {
+          const willShow = document.body.classList.contains('hide-code');
+          document.body.classList.toggle('hide-code', !willShow);
+          document.body.classList.toggle('force-show-code', willShow);
+          syncCodeBtn();
+        };
+        syncCodeBtn();
+      }
+    })();
+  <\/script>
 </body>
 </html>`;
 
@@ -8553,18 +9288,22 @@ ${safeMd}
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${currentFile.replace('.md', '').replace(/\//g, '_')}_knit.html`;
+      a.download = `${baseName}.html`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
 
     document.getElementById('export-pdf').onclick = async () => {
-      const hlRootVars = getHighlightExportRootVars(cm.getValue());
-      const embeddedMd = await embedImagesInMarkdown(cm.getValue());
+      const rawMd = cm.getValue();
+      const hlRootVars = getHighlightExportRootVars(rawMd);
+      const includeToc = isPdfTocEnabled();
+      const hideCode = isHideCodeChunksOn();
+      const embeddedMd = await embedImagesInMarkdown(rawMd);
       const { bodyHtml, tocHtml } = compileKnitHtml(embeddedMd, 'strip');
-      const title = escapeHtml(currentFile.replace('.md', '').split('/').pop());
+      const title = escapeHtml(currentFile.replace(/\.md$/i, '').split('/').pop());
 
       const printWin = window.open('', '_blank');
+      if (!printWin) return alert('Permite las ventanas emergentes para generar el PDF.');
       printWin.document.write(`<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -8573,6 +9312,7 @@ ${safeMd}
   <link rel="stylesheet" href="/assets/katex/katex.min.css"/>
   <style>
     @page { size: A4; margin: 22mm 20mm; }
+    :root { ${hlRootVars} }
     body { font-family: "Latin Modern Roman", "Computer Modern", Georgia, "Times New Roman", serif; color: #000; line-height: 1.65; font-size: 11.5pt; max-width: 750px; margin: 0 auto; counter-reset: h2counter; }
     h1 { text-align: center; font-size: 20pt; margin-bottom: 18pt; border-bottom: 1pt solid #000; padding-bottom: 8pt; }
     h2 { font-size: 14pt; margin-top: 18pt; counter-increment: h2counter; counter-reset: h3counter; }
@@ -8590,15 +9330,7 @@ ${safeMd}
     .toc-box a { display: block; color: #000; text-decoration: none; font-size: 10pt; padding: 2pt 0; }
     .toc-box a.toc-h2 { padding-left: 12pt; }
     .toc-box a.toc-h3 { padding-left: 24pt; }
-     :root { ${hlRootVars} }
-    .mdmap-highlight {
-      background: var(--hl-bg-print, var(--hl-default-print, #fef08a));
-      color: inherit;
-      padding: 0 3px;
-      border-radius: 3px;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
+    .mdmap-highlight { background: var(--hl-bg-print, var(--hl-default-print, #fef08a)); color: inherit; padding: 0 3px; border-radius: 3px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .mdmap-highlight[data-hl="amarillo"] { --hl-bg-print: #fef08a; }
     .mdmap-highlight[data-hl="verde"]    { --hl-bg-print: #bbf7d0; }
     .mdmap-highlight[data-hl="azul"]     { --hl-bg-print: #bfdbfe; }
@@ -8607,58 +9339,32 @@ ${safeMd}
     .mdmap-highlight[data-hl="morado"]   { --hl-bg-print: #ddd6fe; }
     .mdmap-highlight[data-hl="rojo"]     { --hl-bg-print: #fecaca; }
     .mdmap-highlight[data-hl="gris"]     { --hl-bg-print: #e2e8f0; }
-    .pill-check {
-      display: inline-flex;
-      align-items: center;
-      vertical-align: middle;
-      margin: 0 2px;
-      break-inside: avoid;
-      page-break-inside: avoid;
+    .pill-check { display: inline-flex; align-items: center; vertical-align: middle; margin: 0 2px; break-inside: avoid; page-break-inside: avoid; }
+    .pill-check input { display: none; }
+    .pill-check span { display: inline-block; padding: 1px 8px; border-radius: 14px; border: 1px solid #666; font-size: 0.88em; line-height: 1.3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .pill-check input:checked + span { background-color: #2ea44f; color: #ffffff; border-color: #2ea44f; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .mdmap-task-cb { width: 13px; height: 13px; margin: 0 6px 0 0; vertical-align: -2px; accent-color: #333; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    li:has(> .mdmap-task-cb), li:has(> p > .mdmap-task-cb) { list-style: none; margin-left: -1.1em; }
+    .rmd-chunk-toolbar, .rmd-output-panel { display: none !important; }
+    .rmd-code-wrap.is-hidden, .rmd-chunk-card:has(> .rmd-code-wrap.is-hidden) { display: none !important; }
+    .rmd-fixed-output {
+      background: #f8fafc; padding: 8pt 10pt; border: 0.5pt solid #cbd5e1;
+      border-left: 2.5pt solid #2ea44f; font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 9.5pt; white-space: pre-wrap; -webkit-print-color-adjust: exact; print-color-adjust: exact;
     }
-    .pill-check input {
-      display: none;
-    }
-    .pill-check span {
-      display: inline-block;
-      padding: 1px 8px;
-      border-radius: 14px;
-      border: 1px solid #666;
-      font-size: 0.88em;
-      line-height: 1.3;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .pill-check input:checked + span {
-      background-color: #2ea44f;
-      color: #ffffff;
-      border-color: #2ea44f;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .mdmap-task-cb {
-      width: 13px;
-      height: 13px;
-      margin: 0 6px 0 0;
-      vertical-align: -2px;
-      accent-color: #333;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    li:has(> .mdmap-task-cb),
-    li:has(> p > .mdmap-task-cb) {
-      list-style: none;
-      margin-left: -1.25em;
-    }
-
+    ${hideCode ? '.rmd-chunk-card, pre:not(.rmd-fixed-output) { display: none !important; }' : ''}
   </style>
 </head>
 <body>
-  <div class="toc-box"><h4>Índice</h4>${tocHtml}</div>
+  ${includeToc && tocHtml ? `<div class="toc-box"><h4>Índice</h4>${tocHtml}</div>` : ''}
   ${bodyHtml}
-  <script>window.onload = () => { setTimeout(() => { window.print(); }, 350); };<\/script>
 </body>
 </html>`);
       printWin.document.close();
+      setTimeout(() => {
+        printWin.focus();
+        printWin.print();
+      }, 450);
     };
 
     // --- Sesión de usuario e invitaciones (Admin) ---
@@ -9477,7 +10183,27 @@ ${safeMd}
         });
       }
 
-    function renderAgendaList() {
+      function formatAgendaInlineHtml(rawText) {
+        let s = escapeHtml(String(rawText || ''));
+        const codeSlots = [];
+        s = s.replace(/`([^`\n]+)`/g, (_, code) => {
+          const idx = codeSlots.length;
+          codeSlots.push(`<code>${code}</code>`);
+          return `@@AG_CODE_${idx}@@`;
+        });
+        s = s
+          .replace(HIGHLIGHT_SYNTAX_RE, (_, inner) => buildHighlightBoardTag(inner))
+          .replace(/\{\{\s*x\s*:\s*([^}\n]+?)\s*\}\}/gi, '<span class="agenda-pill checked">✓ $1</span>')
+          .replace(/\{\{\s*([^}\n]+?)\s*\}\}/g, '<span class="agenda-pill">$1</span>')
+          .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
+          .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
+          .replace(/(^|[^\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>')
+          .replace(/@@AG_CODE_(\d+)@@/g, (_, idx) => codeSlots[Number(idx)] || '');
+        return s;
+      }
+
+      function renderAgendaList() {
       const todayIso = toIsoDate(new Date());
       let list = [];
 
@@ -9495,7 +10221,7 @@ ${safeMd}
         agendaItemsEl.innerHTML = '<small style="color:var(--text-muted)">Sin eventos anotados. Usa <code>@DD-MM-YYYY</code>, <code>@DD-MM-YYYY 10:00-12:00</code> o <code>@DD-MM-YYYY..DD-MM-YYYY</code> en cualquier nota.</small>';
         return;
       }
-
+      applyDefaultHighlightVars(agendaItemsEl, '');
       agendaItemsEl.innerHTML = list.map((ev, i) => {
         const isMulti = (ev.endDate || ev.date) > ev.date;
         const timing = formatAgendaTiming(ev, showUpcomingMode ? null : selectedIso);
@@ -9507,7 +10233,7 @@ ${safeMd}
         <div class="agenda-item ${ev.done ? 'done' : ''}" data-idx="${i}">
           ${ev.isTask ? `<input type="checkbox" ${ev.done ? 'checked' : ''}/>` : '<span style="margin-top:2px;">•</span>'}
           <div class="agenda-item-main">
-            <div class="agenda-item-text">${escapeHtml(ev.text)}</div>
+            <div class="agenda-item-text">${formatAgendaInlineHtml(ev.text)}</div>
             <div class="agenda-item-meta">
               ${showUpcomingMode && !isMulti ? `<span>${formatIsoEs(ev.date)}</span>` : ''}
               ${timingHtml}

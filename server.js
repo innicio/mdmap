@@ -61,11 +61,26 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'no-referrer');
+
+  if (req.path === '/rmd-worker.js') {
+    // CSP aislada solo para el Web Worker (JS AsyncFunction + Pyodide WASM desde jsDelivr)
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'none'",
+        "script-src 'self' https://cdn.jsdelivr.net 'unsafe-eval' 'wasm-unsafe-eval' blob:",
+        "connect-src 'self' https://cdn.jsdelivr.net data: blob:"
+      ].join('; ')
+    );
+    return next();
+  }
+
   res.setHeader(
     'Content-Security-Policy',
     [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline'",
+      "worker-src 'self'",
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self' data:",
       "img-src 'self' data: blob:",
@@ -76,6 +91,7 @@ app.use((req, res, next) => {
   );
   next();
 });
+
 
 app.use((req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
@@ -1583,6 +1599,28 @@ function verifyPushActionToken(token) {
   }
 }
 
+function stripMarkdownForNotification(raw) {
+  return String(raw || '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(
+      /==\s*(?:(?:amarillo|yellow|am|verde|green|ve|azul|blue|az|rosa|pink|ro|naranja|orange|na|morado|violeta|purple|mo|rojo|red|rj|gris|gray|grey|gr|#[0-9a-f]{3}(?:[0-9a-f]{3})?)\s*:\s*)?([^=\n]+?)\s*==/gi,
+      '$1'
+    )
+    .replace(/\{\{\s*x\s*:\s*([^}\n]+?)\s*\}\}/gi, '✓ $1')
+    .replace(/\{\{\s*([^}\n]+?)\s*\}\}/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/~~([^~]+)~~/g, '$1')
+    .replace(/(^|[^\w])\*([^*\n]+)\*(?!\w)/g, '$1$2')
+    .replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, '$1$2')
+    .replace(/\s*>>\+?[^\s]+/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+
 function buildPushPayload({ uid, file, lineIndex, text, isTask, timingDesc, tag, titleOverride, bodyOverride, isTest = false }) {
   const actionToken = signPushActionToken({
     uid,
@@ -1600,8 +1638,9 @@ function buildPushPayload({ uid, file, lineIndex, text, isTask, timingDesc, tag,
   }
   actions.push({ action: 'snooze', title: '⏰ +15 min' });
 
+  const cleanText = stripMarkdownForNotification(text) || String(text || '').trim();
   return {
-    title: titleOverride || `📅 ${text}`,
+    title: titleOverride || `📅 ${cleanText}`,
     body: bodyOverride || `${timingDesc} · ${file}`,
     tag,
     file: file || '',
