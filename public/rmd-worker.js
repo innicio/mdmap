@@ -16,20 +16,7 @@ function formatJsVal(v) {
   return String(v);
 }
 
-async function ensurePyodide() {
-  if (pyodideInstance) return pyodideInstance;
-  if (!pyodideLoading) {
-    self.postMessage({ type: 'status', text: 'Cargando Python (Pyodide) por primera vez...' });
-    importScripts(PYODIDE_BASE + 'pyodide.js');
-    pyodideLoading = loadPyodide({ indexURL: PYODIDE_BASE }).then((py) => {
-      pyodideInstance = py;
-      return py;
-    });
-  }
-  return pyodideLoading;
-}
-
-async function runJsChunk(code) {
+async function runJsChunk(code, params = {}) {
   const stdoutLines = [];
   const stderrLines = [];
   const htmlParts = [];
@@ -46,8 +33,8 @@ async function runJsChunk(code) {
   const showSvg = (svg) => { if (svg != null) htmlParts.push(String(svg)); };
 
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const fn = new AsyncFunction('state', 'console', 'print', 'showHtml', 'showSvg', code);
-  const ret = await fn(jsState, localConsole, printFn, showHtml, showSvg);
+  const fn = new AsyncFunction('state', 'params', 'console', 'print', 'showHtml', 'showSvg', code);
+  const ret = await fn(jsState, params || {}, localConsole, printFn, showHtml, showSvg);
 
   if (ret !== undefined && !stdoutLines.length && !htmlParts.length) {
     stdoutLines.push(formatJsVal(ret));
@@ -62,6 +49,7 @@ async function runJsChunk(code) {
   };
 }
 
+
 async function runPythonChunk(code) {
   const py = await ensurePyodide();
 
@@ -75,6 +63,9 @@ async function runPythonChunk(code) {
   } catch {
     // Si es un módulo local o no disponible en Pyodide, dejar que Python muestre el ImportError
   }
+
+  py.globals.set('_rmd_params_json', JSON.stringify(params || {}));
+  py.runPython('import json as _rmd_json\nparams = _rmd_json.loads(_rmd_params_json)');
 
   // Preparar captura de stdout/stderr y backend sin pantalla para matplotlib
   py.runPython(`
@@ -144,12 +135,12 @@ _rmd_imgs
 }
 
 self.onmessage = async (e) => {
-  const { id, lang, code } = e.data || {};
+  const { id, lang, code, params } = e.data || {};
   const t0 = performance.now();
   try {
     const result = lang === 'python'
-      ? await runPythonChunk(code)
-      : await runJsChunk(code);
+      ? await runPythonChunk(code, params || {})
+      : await runJsChunk(code, params || {});
     self.postMessage({
       type: 'result',
       id,

@@ -1112,26 +1112,7 @@
       color: #ffffff;
     }
 
-    /* --- Ocultar bloques de código en Vista Doc/Knit (conservando salidas y gráficas) --- */
-    #knit-viewer.hide-code-chunks .rmd-chunk-toolbar,
-    #knit-viewer.hide-code-chunks .rmd-code-wrap,
-    #knit-viewer.hide-code-chunks .rmd-code-details,
-    #knit-viewer.hide-code-chunks pre:not(.rmd-fixed-output):not(.rmd-out-stdout):not(.rmd-out-stderr) {
-      display: none !important;
-    }
-    #knit-viewer.hide-code-chunks .rmd-chunk-card {
-      border: none;
-      background: transparent;
-      margin: 6px 0;
-    }
-    #knit-viewer.hide-code-chunks .rmd-chunk-card:has(> .rmd-output-panel.hidden) {
-      display: none !important;
-    }
-    #knit-viewer.hide-code-chunks .rmd-output-panel {
-      border-top: none;
-      padding: 0;
-      background: transparent;
-    }
+
 
     /* --- Salto directo al editor desde Knit, Mapa y Tablero --- */
     .CodeMirror-linebackground.cm-jump-flash {
@@ -1638,6 +1619,88 @@
       outline: 2px dashed var(--accent);
       outline-offset: -4px;
     }
+
+    /* --- Formulario interactivo de parámetros (params: en frontmatter) --- */
+    .rmd-params-card {
+      margin: 12px 0 18px;
+      padding: 14px 16px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+    }
+    .rmd-params-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-normal);
+    }
+    .rmd-params-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px 14px;
+    }
+    .rmd-param-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .rmd-param-field input[type="number"],
+    .rmd-param-field input[type="text"],
+    .rmd-param-field input[type="date"],
+    .rmd-param-field select {
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-primary);
+      color: var(--text-normal);
+      font-size: 13px;
+    }
+    .rmd-param-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-primary);
+      color: var(--text-normal);
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+      margin-top: auto;
+    }
+    .rmd-param-check input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .rmd-params-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 13px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .rmd-params-status {
+      font-size: 12px;
+      color: var(--accent);
+      margin-left: auto;
+    }
+    .rmd-out-md {
+      padding: 4px 2px;
+      line-height: 1.65;
+    }
+    .rmd-out-md h2, .rmd-out-md h3 { margin-top: 12px; margin-bottom: 6px; }
+    .rmd-out-md ul { margin: 4px 0 10px; padding-left: 20px; }
 
 
     /* --- Modal de Búsqueda Global --- */
@@ -2286,6 +2349,30 @@
 
       /* Ocultar el botón flotante de barra inferior mientras se edita con teclado */
       body.kb-open #btn-toggle-bottom-bar { display: none; }
+    }
+
+    /* --- Visibilidad de bloques de código en Vista Doc/Knit --- */
+    .rmd-code-wrap.is-hidden {
+      display: none !important;
+    }
+    #knit-viewer.hide-code-chunks .rmd-chunk-toolbar,
+    #knit-viewer.hide-code-chunks .rmd-code-wrap,
+    #knit-viewer.hide-code-chunks .rmd-code-details,
+    #knit-viewer.hide-code-chunks pre:not(.rmd-fixed-output):not(.rmd-out-stdout):not(.rmd-out-stderr) {
+      display: none !important;
+    }
+    #knit-viewer.hide-code-chunks .rmd-chunk-card {
+      border: none;
+      background: transparent;
+      margin: 6px 0;
+    }
+    #knit-viewer.hide-code-chunks .rmd-chunk-card:has(> .rmd-output-panel.hidden) {
+      display: none !important;
+    }
+    #knit-viewer.hide-code-chunks .rmd-output-panel {
+      border-top: none;
+      padding: 0;
+      background: transparent;
     }
   </style>
 </head>
@@ -4233,7 +4320,7 @@
       };
 
       knitBodyInteractiveEl.addEventListener('click', (e) => {
-        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card')) return;
+        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card, .rmd-params-card')) return;
         const sel = window.getSelection ? window.getSelection().toString().trim() : '';
         if (sel.length > 0) return;
 
@@ -4250,7 +4337,7 @@
       });
 
       knitBodyInteractiveEl.addEventListener('dblclick', (e) => {
-        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card, .rmd-chunk-card, .rmd-fixed-output, .rmd-chunk-card, .rmd-fixed-output')) return;
+        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card, .rmd-chunk-card, .rmd-fixed-output, .rmd-chunk-card, .rmd-fixed-output, .rmd-params-card')) return;
         const block = e.target.closest('h1, h2, h3, h4, h5, h6, li, p, blockquote, tr');
         const lineNo = findKnitSourceLine(block, e.clientY);
         if (lineNo === null) return;
@@ -5017,29 +5104,32 @@ tags: [estudio, cornell]
       {
         id: 'maletas',
         icon: '🧳',
-        name: 'Maletas de viaje (Programable)',
-        desc: 'Calcula ropa y equipaje según días, época del año y destino.',
+        name: 'Maletas de viaje (Interactivo)',
+        desc: 'Formulario de preguntas que genera automáticamente tu checklist de equipaje.',
         defaultSlug: 'maletas-viaje',
         build: (title, dateStr) => `---
 tags: [viaje, maletas]
+params:
+  dias: {"label":"¿Cuántos días dura el viaje?","type":"number","value":5,"min":1,"max":60}
+  epoca: {"label":"¿Época del año?","type":"select","value":"invierno","options":["verano","invierno","entretiempo"]}
+  destino: {"label":"¿Tipo de destino?","type":"select","value":"montaña","options":["playa","montaña","ciudad","mixto"]}
+  personas: {"label":"¿Cuántas personas?","type":"number","value":1,"min":1,"max":12}
+  correr: {"label":"¿Llevas equipación de running?","type":"boolean","value":true}
+  conNinos: {"label":"¿Viajas con niños?","type":"boolean","value":false}
 ---
 # ${title}
 
 - **Fecha de salida:** @${dateStr}
 - **Estado:** {{Planificado}} · {{Maleta hecha}}
 
-Edita los parámetros del bloque, abre **Vista Doc / Knit**, pulsa **▶ Ejecutar** y luego **📌 Fijar** para guardar tu lista final (puedes ocultar el código con el switch de salidas).
+${BT3}{js echo=false results=asis}
+const dias     = Math.max(1, Number(params.dias) || 1);
+const epoca    = String(params.epoca || 'entretiempo').toLowerCase();
+const destino  = String(params.destino || 'ciudad').toLowerCase();
+const personas = Math.max(1, Number(params.personas) || 1);
+const correr   = Boolean(params.correr);
+const conNinos = Boolean(params.conNinos);
 
-${BT3}{js}
-// === PARÁMETROS DEL VIAJE (modifica estos valores) ===
-const dias = 5;
-const epoca = 'invierno';      // 'verano' | 'invierno' | 'entretiempo'
-const destino = 'montaña';     // 'playa' | 'montaña' | 'ciudad' | 'mixto'
-const personas = 1;            // multiplicar ropa básica
-const correr = true;           // añadir equipación de running
-const conNinos = false;        // añadir botiquín/extras familiares
-
-// === CÁLCULO DE CANTIDADES ===
 const ropaInterior = (dias + 1) * personas;
 const calcetines   = (dias + 1) * personas;
 const camisetas    = (dias + 1) * personas;
@@ -5093,10 +5183,8 @@ const secciones = [
   ]]] : [])
 ];
 
-const totalItems = secciones.reduce((acc, [, items]) => acc + items.length, 0);
-showHtml(\`<div style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-secondary);font-size:13px;"><strong>🧳 Resumen:</strong> \${dias} días · \${epoca} · \${destino} · \${personas} pers. · <strong>\${totalItems} elementos</strong></div>\`);
-
-const salida = [];
+const total = secciones.reduce((acc, [, items]) => acc + items.length, 0);
+const salida = [\`> 🧳 **Resumen:** \${dias} días · \${epoca} · \${destino} · \${personas} pers. · **\${total} elementos**\`, ''];
 for (const [titulo, items] of secciones) {
   salida.push(\`## \${titulo}\`);
   for (const it of items) salida.push(\`- [ ] \${it}\`);
@@ -5541,6 +5629,306 @@ ${BT3}
     let rmdJobSeq = 0;
     let rmdActiveJob = null;
 
+    // --- Parámetros interactivos en frontmatter (params:) ---
+    const rmdParamsState = new Map(); // key: currentFile -> { paramKey: value }
+
+    function parseYamlFlowObject(raw) {
+      let out = '';
+      let inStr = false;
+      let quoteChar = '';
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw[i];
+        if (inStr) {
+          if (ch === '\\' && i + 1 < raw.length) {
+            out += ch + raw[++i];
+            continue;
+          }
+          if (ch === quoteChar) {
+            inStr = false;
+            out += '"';
+          } else if (ch === '"' && quoteChar === "'") {
+            out += '\\"';
+          } else {
+            out += ch;
+          }
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          inStr = true;
+          quoteChar = ch;
+          out += '"';
+          continue;
+        }
+        out += ch;
+      }
+      // Citar claves sin comillas y valores de texto simples fuera de cadenas
+      let jsonish = out.replace(/"(?:\\.|[^"\\])*"|([{,]\s*)([a-zA-Z_][a-zA-Z0-9_-]*)(\s*:)/g, (m, p1, key, p3) => {
+        return key ? `${p1}"${key}"${p3}` : m;
+      });
+      jsonish = jsonish.replace(/"(?:\\.|[^"\\])*"|(:\s*)([a-zA-Z_\u00C0-\u024F][a-zA-Z0-9_\u00C0-\u024F-]*)(?=\s*[,}\]])/g, (m, p1, word) => {
+        if (!word || /^(true|false|null)$/i.test(word)) return m;
+        return `${p1}"${word}"`;
+      });
+      return JSON.parse(jsonish);
+    }
+
+    function parseFrontmatterParams(rawMd) {
+      const fmMatch = String(rawMd || '').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      if (!fmMatch) return [];
+      const lines = fmMatch[1].split(/\r?\n/);
+      const defs = [];
+      let inParams = false;
+
+      for (const line of lines) {
+        if (!inParams) {
+          if (/^\s*params\s*:\s*$/.test(line)) inParams = true;
+          continue;
+        }
+        if (/^\S/.test(line) && line.trim()) break;
+        if (!line.trim() || /^\s*#/.test(line)) continue;
+
+        const m = line.match(/^\s{2,}([a-zA-Z_][a-zA-Z0-9_]*)\s*:\s*(.+?)\s*$/);
+        if (!m) continue;
+        const key = m[1];
+        const rawVal = m[2];
+        let spec = null;
+
+        if (rawVal.startsWith('{') && rawVal.endsWith('}')) {
+          try {
+            const obj = parseYamlFlowObject(rawVal);
+            spec = {
+              key,
+              label: obj.label || key,
+              type: obj.type || (Array.isArray(obj.options) ? 'select' : typeof obj.value === 'boolean' ? 'boolean' : typeof obj.value === 'number' ? 'number' : 'text'),
+              value: obj.value ?? '',
+              options: Array.isArray(obj.options) ? obj.options : null,
+              min: obj.min,
+              max: obj.max,
+              step: obj.step,
+              placeholder: obj.placeholder || ''
+            };
+          } catch {}
+        } else {
+          let val = rawVal;
+          let type = 'text';
+          if (/^(true|false)$/i.test(rawVal)) {
+            val = rawVal.toLowerCase() === 'true';
+            type = 'boolean';
+          } else if (/^-?\d+(\.\d+)?$/.test(rawVal)) {
+            val = Number(rawVal);
+            type = 'number';
+          } else {
+            val = rawVal.replace(/^["']|["']$/g, '');
+          }
+          spec = { key, label: key, type, value: val, options: null };
+        }
+        if (spec) defs.push(spec);
+      }
+      return defs;
+    }
+
+    function getCurrentRmdParams(rawMd) {
+      const defs = parseFrontmatterParams(rawMd);
+      const saved = rmdParamsState.get(currentFile) || {};
+      const out = {};
+      for (const d of defs) {
+        out[d.key] = Object.prototype.hasOwnProperty.call(saved, d.key) ? saved[d.key] : d.value;
+      }
+      return out;
+    }
+
+    function saveRmdParamsToFrontmatter(rawMd, currentValues) {
+      const normalized = String(rawMd || '').replace(/\r\n/g, '\n');
+      const fmMatch = normalized.match(/^---\n([\s\S]*?)\n---(\n|$)/);
+      if (!fmMatch) return normalized;
+
+      const defsByKey = new Map(parseFrontmatterParams(normalized).map(d => [d.key, d]));
+      const lines = fmMatch[1].split('\n');
+      let inParams = false;
+
+      const nextLines = lines.map((line) => {
+        if (!inParams) {
+          if (/^\s*params\s*:\s*$/.test(line)) inParams = true;
+          return line;
+        }
+        if (/^\S/.test(line) && line.trim()) {
+          inParams = false;
+          return line;
+        }
+        const m = line.match(/^(\s{2,})([a-zA-Z_][a-zA-Z0-9_]*)\s*:\s*(.+)$/);
+        if (!m || !Object.prototype.hasOwnProperty.call(currentValues, m[2])) return line;
+
+        const [, indent, key, rawVal] = m;
+        const newVal = currentValues[key];
+        if (rawVal.trim().startsWith('{')) {
+          const def = defsByKey.get(key);
+          if (!def) return line;
+          const obj = { label: def.label, type: def.type, value: newVal };
+          if (def.options) obj.options = def.options;
+          if (def.min !== undefined) obj.min = def.min;
+          if (def.max !== undefined) obj.max = def.max;
+          if (def.step !== undefined) obj.step = def.step;
+          if (def.placeholder) obj.placeholder = def.placeholder;
+          return `${indent}${key}: ${JSON.stringify(obj)}`;
+        }
+        return `${indent}${key}: ${typeof newVal === 'string' ? JSON.stringify(newVal) : newVal}`;
+      });
+
+      const body = normalized.slice(fmMatch[0].length);
+      return `---\n${nextLines.join('\n')}\n---${fmMatch[2]}${body}`;
+    }
+
+    async function runAllRmdChunks(statusEl = null) {
+      if (!lastCompiledRmdChunks.length) return;
+      terminateRmdWorker();
+      let ran = 0;
+      for (let i = 0; i < lastCompiledRmdChunks.length; i++) {
+        const ch = lastCompiledRmdChunks[i];
+        if (!ch || !ch.options.eval) continue;
+        if (statusEl) statusEl.textContent = `Calculando bloque ${i + 1}/${lastCompiledRmdChunks.length}...`;
+        const res = await runSingleRmdChunk(i);
+        ran++;
+        if (res && !res.ok) {
+          if (statusEl) statusEl.textContent = '⚠️ Error al calcular';
+          return;
+        }
+      }
+      if (statusEl) statusEl.textContent = ran ? '✅ Respuesta actualizada' : 'Sin bloques ejecutables';
+    }
+
+    function renderRmdParamsCard(knitBodyEl, rawMd) {
+      if (!knitBodyEl) return;
+      knitBodyEl.querySelectorAll('.rmd-params-card').forEach(el => el.remove());
+
+      const defs = parseFrontmatterParams(rawMd);
+      if (!defs.length) return;
+
+      const values = getCurrentRmdParams(rawMd);
+      rmdParamsState.set(currentFile, { ...values });
+
+      const card = document.createElement('section');
+      card.className = 'rmd-params-card';
+
+      const header = document.createElement('div');
+      header.className = 'rmd-params-header';
+      header.innerHTML = '<span>🎛️ Preguntas / Parámetros interactivos</span>';
+      card.appendChild(header);
+
+      const grid = document.createElement('div');
+      grid.className = 'rmd-params-grid';
+
+      for (const d of defs) {
+        const val = values[d.key];
+        if (d.type === 'boolean') {
+          const lbl = document.createElement('label');
+          lbl.className = 'rmd-param-check';
+          const inp = document.createElement('input');
+          inp.type = 'checkbox';
+          inp.checked = Boolean(val);
+          inp.onchange = () => {
+            const st = rmdParamsState.get(currentFile) || {};
+            st[d.key] = inp.checked;
+            rmdParamsState.set(currentFile, st);
+          };
+          const sp = document.createElement('span');
+          sp.textContent = d.label;
+          lbl.append(inp, sp);
+          grid.appendChild(lbl);
+          continue;
+        }
+
+        const wrap = document.createElement('label');
+        wrap.className = 'rmd-param-field';
+        const title = document.createElement('span');
+        title.textContent = d.label;
+        wrap.appendChild(title);
+
+        if (d.type === 'select' && Array.isArray(d.options)) {
+          const sel = document.createElement('select');
+          for (const optVal of d.options) {
+            const opt = document.createElement('option');
+            opt.value = String(optVal);
+            opt.textContent = String(optVal);
+            if (String(optVal) === String(val)) opt.selected = true;
+            sel.appendChild(opt);
+          }
+          sel.onchange = () => {
+            const st = rmdParamsState.get(currentFile) || {};
+            st[d.key] = sel.value;
+            rmdParamsState.set(currentFile, st);
+          };
+          wrap.appendChild(sel);
+        } else {
+          const inp = document.createElement('input');
+          inp.type = d.type === 'number' ? 'number' : (d.type === 'date' ? 'date' : 'text');
+          inp.value = val ?? '';
+          if (d.min !== undefined) inp.min = d.min;
+          if (d.max !== undefined) inp.max = d.max;
+          if (d.step !== undefined) inp.step = d.step;
+          if (d.placeholder) inp.placeholder = d.placeholder;
+          inp.oninput = () => {
+            const st = rmdParamsState.get(currentFile) || {};
+            st[d.key] = d.type === 'number' ? (inp.value === '' ? 0 : Number(inp.value)) : inp.value;
+            rmdParamsState.set(currentFile, st);
+          };
+          wrap.appendChild(inp);
+        }
+        grid.appendChild(wrap);
+      }
+      card.appendChild(grid);
+
+      const actions = document.createElement('div');
+      actions.className = 'rmd-params-actions';
+
+      const statusEl = document.createElement('span');
+      statusEl.className = 'rmd-params-status';
+
+      const runBtn = document.createElement('button');
+      runBtn.type = 'button';
+      runBtn.className = 'rmd-btn primary';
+      runBtn.textContent = '▶ Generar respuesta';
+      runBtn.onclick = async () => {
+        runBtn.disabled = true;
+        await runAllRmdChunks(statusEl);
+        runBtn.disabled = false;
+      };
+
+      const pinBtn = document.createElement('button');
+      pinBtn.type = 'button';
+      pinBtn.className = 'rmd-btn';
+      pinBtn.textContent = '📌 Fijar resultado en nota';
+      pinBtn.title = 'Guarda la respuesta generada como Markdown en tu archivo';
+      pinBtn.onclick = async () => {
+        const runnable = lastCompiledRmdChunks.filter(c => c.options.eval);
+        if (!runnable.length) return;
+        const targetIdx = runnable[runnable.length - 1].idx;
+        if (!rmdOutputCache.has(`${currentFile}::${targetIdx}`)) {
+          await runAllRmdChunks(statusEl);
+        }
+        await pinRmdChunkOutput(targetIdx);
+        statusEl.textContent = '📌 Fijado en la nota';
+      };
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'rmd-btn';
+      saveBtn.textContent = '💾 Guardar respuestas';
+      saveBtn.title = 'Guarda estos valores como valores por defecto en el frontmatter de la nota';
+      saveBtn.onclick = () => {
+        const cur = getCurrentRmdParams(cm.getValue());
+        const updated = saveRmdParamsToFrontmatter(cm.getValue(), cur);
+        replaceDocPreservingUndo(updated);
+        statusEl.textContent = '💾 Guardado en frontmatter';
+      };
+
+      actions.append(runBtn, pinBtn, saveBtn, statusEl);
+      card.appendChild(actions);
+
+      const firstH1 = knitBodyEl.querySelector('h1');
+      if (firstH1) firstH1.insertAdjacentElement('afterend', card);
+      else knitBodyEl.prepend(card);
+    }
+
     function hashChunkCode(str) {
       let h = 2166136261;
       for (let i = 0; i < str.length; i++) {
@@ -5561,12 +5949,13 @@ ${BT3}
       if (/\becho\s*=\s*(false|0|no)\b/i.test(s)) opts.echo = false;
       if (/\bcollapse\s*=\s*(true|1|yes)\b/i.test(s)) opts.collapse = true;
       if (/\beval\s*=\s*(false|0|no)\b/i.test(s)) opts.eval = false;
+      if (/\bresults\s*=\s*["']?asis["']?/i.test(s)) opts.results = 'asis';
       return opts;
     }
 
     function ensureRmdWorker() {
       if (rmdWorker) return rmdWorker;
-      rmdWorker = new Worker('/rmd-worker.js');
+      rmdWorker = new Worker('/rmd-worker.js?v=3');
       rmdWorker.onmessage = (e) => {
         const msg = e.data || {};
         if (!rmdActiveJob) return;
@@ -5638,12 +6027,13 @@ ${BT3}
         const timer = setTimeout(() => {
           terminateRmdWorker(`Tiempo máximo agotado (${Math.round(limit / 1000)} s). Entorno reiniciado.`);
         }, limit);
+        const params = getCurrentRmdParams(cm.getValue());
         rmdActiveJob = { id, resolve, onStatus, timer };
-        worker.postMessage({ id, lang, code });
+        worker.postMessage({ id, lang, code, params });
       });
     }
 
-    function renderRmdOutputIntoPanel(panelEl, result, stale = false) {
+    function renderRmdOutputIntoPanel(panelEl, result, stale = false, chunk = null) {
       if (!panelEl) return;
       if (!result) {
         panelEl.classList.add('hidden');
@@ -5661,11 +6051,22 @@ ${BT3}
       }
 
       if (result.stdout) {
-        const pre = document.createElement('pre');
-        pre.className = 'rmd-out-stdout';
-        pre.textContent = result.stdout;
-        panelEl.appendChild(pre);
+        if (chunk?.options?.results === 'asis') {
+          const mdBox = document.createElement('div');
+          mdBox.className = 'rmd-out-md';
+          mdBox.innerHTML = DOMPurify.sanitize(marked.parse(result.stdout), {
+            ADD_TAGS: ['input', 'mark'],
+            ADD_ATTR: ['type', 'checked', 'disabled']
+          });
+          panelEl.appendChild(mdBox);
+        } else {
+          const pre = document.createElement('pre');
+          pre.className = 'rmd-out-stdout';
+          pre.textContent = result.stdout;
+          panelEl.appendChild(pre);
+        }
       }
+
 
       if (result.stderr) {
         const errPre = document.createElement('pre');
@@ -5720,7 +6121,7 @@ ${BT3}
         if (!chunk || !panel) return;
         const cached = rmdOutputCache.get(`${currentFile}::${idx}`);
         if (cached) {
-          renderRmdOutputIntoPanel(panel, cached.result, cached.hash !== chunk.hash);
+          renderRmdOutputIntoPanel(panel, cached.result, cached.hash !== chunk.hash, chunk);
         }
       });
     }
@@ -5749,7 +6150,7 @@ ${BT3}
       });
 
       rmdOutputCache.set(`${currentFile}::${idx}`, { hash: chunk.hash, result });
-      renderRmdOutputIntoPanel(panel, result, false);
+      renderRmdOutputIntoPanel(panel, result, false, chunk);
       if (runBtn) runBtn.disabled = false;
       if (stopBtn) stopBtn.style.display = 'none';
       return result;
@@ -5770,6 +6171,8 @@ ${BT3}
     async function pinRmdChunkOutput(idx) {
       if (typeof INDEX_MAP_FILE !== 'undefined' && currentFile === INDEX_MAP_FILE) return;
       const cached = rmdOutputCache.get(`${currentFile}::${idx}`);
+      const chunk = lastCompiledRmdChunks[idx];
+      const isAsis = chunk?.options?.results === 'asis';
       if (!cached || !cached.result) {
         alert('Ejecuta primero el bloque para poder fijar su salida en el archivo.');
         return;
@@ -5779,8 +6182,9 @@ ${BT3}
       const parts = [];
       const combinedText = [res.stdout, res.stderr].filter(Boolean).join('\n').trimEnd();
       if (combinedText) {
-        parts.push(`${RMD_BT3}output\n${combinedText}\n${RMD_BT3}`);
+        parts.push(isAsis ? combinedText : `${RMD_BT3}output\n${combinedText}\n${RMD_BT3}`);
       }
+
 
       // Si hay gráficas matplotlib, subirlas a /api/images para no ensuciar el .md con base64 gigante
       if (Array.isArray(res.images) && res.images.length) {
@@ -5824,11 +6228,21 @@ ${BT3}
 
       // Reemplazar salida fijada previa contigua si ya existe debajo del bloque
       const after = rawMd.slice(insertPos);
-      const existingPinRe = /^[ \t]*\r?\n(?:```output[ \t]*\r?\n[\s\S]*?^```[ \t]*\r?\n?)?(?:!\[Gráfica \d+\]\(\/images\/rmd_plot_[^)]+\)[ \t]*\r?\n?)*/m;
-      const pinMatch = after.match(existingPinRe);
-      const replaceLen = (pinMatch && pinMatch[0].trim()) ? pinMatch[0].length : 0;
+      let replaceLen = 0;
+      let pinnedBlock = '';
 
-      const pinnedBlock = `\n${parts.join('\n')}\n`;
+      if (isAsis) {
+        const existingAsisRe = /^[ \t]*\r?\n<!-- rmd-pin-start -->\r?\n[\s\S]*?<!-- rmd-pin-end -->[ \t]*\r?\n?/;
+        const pinMatch = after.match(existingAsisRe);
+        replaceLen = pinMatch ? pinMatch[0].length : 0;
+        pinnedBlock = `\n<!-- rmd-pin-start -->\n${parts.join('\n\n')}\n<!-- rmd-pin-end -->\n`;
+      } else {
+        const existingPinRe = /^[ \t]*\r?\n(?:```output[ \t]*\r?\n[\s\S]*?^```[ \t]*\r?\n?)?(?:!\[Gráfica \d+\]\(\/images\/rmd_plot_[^)]+\)[ \t]*\r?\n?)*/m;
+        const pinMatch = after.match(existingPinRe);
+        replaceLen = (pinMatch && pinMatch[0].trim()) ? pinMatch[0].length : 0;
+        pinnedBlock = `\n${parts.join('\n')}\n`;
+      }
+
       const updatedMd = rawMd.slice(0, insertPos) + pinnedBlock + rawMd.slice(insertPos + replaceLen);
       replaceDocPreservingUndo(updatedMd);
     }
@@ -6040,6 +6454,7 @@ ${BT3}
       document.getElementById('knit-toc-list').innerHTML = tocHtml || '<small style="color:var(--text-muted)">Sin encabezados</small>';
       enhanceKnitAttachments(knitBodyEl);
       hydrateKnitCodeChunks(knitBodyEl);
+      renderRmdParamsCard(knitBodyEl, raw);
     }
 
     // Acciones delegadas de los botones del marco html-embed
@@ -9096,16 +9511,14 @@ ${safeMd}
     };
 
     // --- Preferencias de visibilidad de código (Knit y salidas) y TOC en PDF ---
-    const HIDE_CODE_PREF_KEY = 'mdmap_hide_code_chunks';
-    const PDF_TOC_PREF_KEY = 'mdmap_pdf_include_toc';
     const chkHideCodeChunks = document.getElementById('chk-hide-code-chunks');
     const chkPdfIncludeToc = document.getElementById('chk-pdf-include-toc');
 
     function isHideCodeChunksOn() {
-      return localStorage.getItem(HIDE_CODE_PREF_KEY) === '1';
+      return localStorage.getItem('mdmap_hide_code_chunks') === '1';
     }
     function isPdfTocEnabled() {
-      return localStorage.getItem(PDF_TOC_PREF_KEY) !== '0';
+      return localStorage.getItem('mdmap_pdf_include_toc') !== '0';
     }
     function syncKnitCodeVisibility() {
       const knitViewerEl = document.getElementById('knit-viewer');
@@ -9115,9 +9528,24 @@ ${safeMd}
       if (chkHideCodeChunks) chkHideCodeChunks.checked = isHideCodeChunksOn();
     }
     function toggleHideCodeChunks() {
-      localStorage.setItem(HIDE_CODE_PREF_KEY, isHideCodeChunksOn() ? '0' : '1');
+      localStorage.setItem('mdmap_hide_code_chunks', isHideCodeChunksOn() ? '0' : '1');
       syncKnitCodeVisibility();
     }
+
+    if (chkHideCodeChunks) {
+      chkHideCodeChunks.checked = isHideCodeChunksOn();
+      chkHideCodeChunks.onchange = () => {
+        localStorage.setItem('mdmap_hide_code_chunks', chkHideCodeChunks.checked ? '1' : '0');
+        syncKnitCodeVisibility();
+      };
+    }
+    if (chkPdfIncludeToc) {
+      chkPdfIncludeToc.checked = isPdfTocEnabled();
+      chkPdfIncludeToc.onchange = () => {
+        localStorage.setItem('mdmap_pdf_include_toc', chkPdfIncludeToc.checked ? '1' : '0');
+      };
+    }
+    syncKnitCodeVisibility();
 
     if (chkHideCodeChunks) {
       chkHideCodeChunks.checked = isHideCodeChunksOn();
