@@ -4320,7 +4320,7 @@
       };
 
       knitBodyInteractiveEl.addEventListener('click', (e) => {
-        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card, .rmd-params-card')) return;
+        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card, .rmd-chunk-card, .rmd-fixed-output, .rmd-params-card')) return;
         const sel = window.getSelection ? window.getSelection().toString().trim() : '';
         if (sel.length > 0) return;
 
@@ -4337,7 +4337,7 @@
       });
 
       knitBodyInteractiveEl.addEventListener('dblclick', (e) => {
-        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card, .rmd-chunk-card, .rmd-fixed-output, .rmd-chunk-card, .rmd-fixed-output, .rmd-params-card')) return;
+        if (e.target.closest('a, input, button, label.pill-check, .mdmap-task-cb, .att-pdf-card, .mdmap-embed-card, .rmd-chunk-card, .rmd-fixed-output, .rmd-params-card')) return;
         const block = e.target.closest('h1, h2, h3, h4, h5, h6, li, p, blockquote, tr');
         const lineNo = findKnitSourceLine(block, e.clientY);
         if (lineNo === null) return;
@@ -6309,18 +6309,20 @@ ${BT3}
       const rmdChunks = [];
       const rmdOutputs = [];
       let preMd = String(rawMd || '')
-        .replace(RMD_CHUNK_FENCE_RE, (_, rawLang, optsStr = '', code = '') => {
+        .replace(RMD_CHUNK_FENCE_RE, (fullMatch, rawLang, optsStr = '', code = '') => {
           const idx = rmdChunks.length;
           const lang = normalizeRmdLang(rawLang);
           const options = parseRmdChunkOptions(optsStr);
           const cleanCode = code.replace(/\r\n/g, '\n').replace(/\n$/, '');
           rmdChunks.push({ idx, lang, options, code: cleanCode, hash: hashChunkCode(cleanCode) });
-          return `\n\n@@RMD_CHUNK_${idx}@@\n\n`;
+          const nlCount = (fullMatch.match(/\n/g) || []).length;
+          return `@@RMD_CHUNK_${idx}@@` + '\n'.repeat(nlCount);
         })
-        .replace(RMD_OUTPUT_FENCE_RE, (_, outText = '') => {
+        .replace(RMD_OUTPUT_FENCE_RE, (fullMatch, outText = '') => {
           const idx = rmdOutputs.length;
           rmdOutputs.push(outText.replace(/\r\n/g, '\n').replace(/\n$/, ''));
-          return `\n\n@@RMD_OUT_${idx}@@\n\n`;
+          const nlCount = (fullMatch.match(/\n/g) || []).length;
+          return `@@RMD_OUT_${idx}@@` + '\n'.repeat(nlCount);
         });
       lastCompiledRmdChunks = rmdChunks;
 
@@ -6386,7 +6388,9 @@ ${BT3}
           </div>`;
       });
 
-      bodyHtml = bodyHtml.replace(/<p>\s*@@RMD_CHUNK_(\d+)@@\s*<\/p>|@@RMD_CHUNK_(\d+)@@/g, (_, i1, i2) => {
+      bodyHtml = bodyHtml.replace(
+        /<p>\s*(?:<span[^>]*data-src-line="\d+"[^>]*><\/span>\s*)?@@RMD_CHUNK_(\d+)@@\s*<\/p>|@@RMD_CHUNK_(\d+)@@/g,
+        (_, i1, i2) => {
         const ch = rmdChunks[Number(i1 ?? i2)];
         if (!ch) return '';
         const escCode = escapeHtml(ch.code);
@@ -6418,7 +6422,9 @@ ${BT3}
           </div>`;
       });
 
-      bodyHtml = bodyHtml.replace(/<p>\s*@@RMD_OUT_(\d+)@@\s*<\/p>|@@RMD_OUT_(\d+)@@/g, (_, i1, i2) => {
+      bodyHtml = bodyHtml.replace(
+        /<p>\s*(?:<span[^>]*data-src-line="\d+"[^>]*><\/span>\s*)?@@RMD_OUT_(\d+)@@\s*<\/p>|@@RMD_OUT_(\d+)@@/g,
+        (_, i1, i2) => {
         const txt = rmdOutputs[Number(i1 ?? i2)];
         if (txt === undefined) return '';
         return `<pre class="rmd-fixed-output">${escapeHtml(txt)}</pre>`;
